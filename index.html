@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RPSG Finance — close prototype v12 (VA LLP + Fund II)</title>
+<title>RPSG Finance — close prototype v13 (VA LLP + Fund II)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#1d2330;--mute:#667085;--line:#e3e6eb;--acc:#2f5bd3;--accbg:#eaf0ff;--ok:#16794a;--okbg:#e6f5ee;--warn:#9a6200;--warnbg:#fff4dd;--bad:#b42318;--badbg:#fdecea;--inbg:#f2f6ff}
@@ -13,7 +13,7 @@ body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;backg
 .topfix{position:sticky;top:0;z-index:5;background:var(--panel)}header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{font-size:15px;margin:0 8px 0 0}
 .wrap{display:flex;min-height:calc(100vh - 54px)}
-nav{width:190px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:10px 0}
+nav{width:190px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:10px 0;position:sticky;top:var(--tf,100px);align-self:flex-start;height:calc(100vh - var(--tf,100px));overflow-y:auto;box-sizing:border-box}
 nav a{display:flex;justify-content:space-between;gap:6px;padding:8px 16px;color:var(--ink);text-decoration:none;cursor:pointer}
 nav a.on{background:var(--accbg);color:var(--acc);font-weight:600}
 nav .g{padding:12px 16px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -1148,7 +1148,7 @@ function fsPack(){if(S.role==='Admin'||S.tb.accepted<0)return;const x=fsCtx(),o=
  w.document.close();log('FS pack opened (PDF view)','Package v'+S.ver+' · signed layout'+(draft?' · not final':''));render()}
 // ---- .xlsx export (ExcelJS) from the same model
 const XF='#,##0.00_);(#,##0.00);"-"_)',XF0='#,##0_);(#,##0);"-"_)',THIN={style:'thin'};
-function xlSheet(wb,name,title,body){
+function xlSheet(wb,name,title,body,ctx,role){
  const ws=wb.addWorksheet(name,{views:[{showGridLines:false}]}),nc=Math.max(4,...body.map(b=>b.cols?b.cols.length:0));
  ws.getColumn(1).width=72;for(let i=2;i<=nc+1;i++)ws.getColumn(i).width=i===2?12:20;
  const put=(r,c,v,st)=>{const cell=ws.getCell(r,c);cell.value=v;Object.assign(cell,st||{});return cell};
@@ -1156,32 +1156,43 @@ function xlSheet(wb,name,title,body){
  put(r,1,title,{font:{bold:true,size:12}});ws.mergeCells(r,1,r,nc);ws.getCell(r,1).alignment={horizontal:'center'};r++;
  put(r,nc,'(Amount in Rs. Lacs, unless otherwise stated)',{font:{italic:true,size:10}});ws.getCell(r,nc).alignment={horizontal:'right'};r++;
  if(!S.locked){put(r,1,'NOT FINAL — not locked, not for audit',{font:{bold:true,color:{argb:'FFB42318'}}});r++}
+ const legendRow=r;r++;
+ const blocks=[],notesMeta=[];let curNote=null;
  body.forEach(b=>{r++;
-  if(b.t==='p'){(b.h?[b.h]:[]).concat(b.p).forEach((t,i)=>{if(!t)return;const c=put(r,1,t,{alignment:{wrapText:true,vertical:'top'},font:{bold:!!b.h&&i===0}});ws.mergeCells(r,1,r,nc);ws.getRow(r).height=Math.max(16,Math.ceil(t.length/150)*15);r++});return}
+  if(b.t==='p'){
+   if(b._noteKey&&ctx){curNote={key:b._noteKey,no:b._noteNo,title:b._noteTitle,feeds:b._noteFeeds||[],tab:ws.name,titleRow:r,blocks:[]};ctx.noteByKey[curNote.key]=curNote;(ctx.noteByNo[curNote.no]=ctx.noteByNo[curNote.no]||[]).push(curNote);notesMeta.push(curNote)}
+   (b.h?[b.h]:[]).concat(b.p).forEach((t,i)=>{if(!t)return;const c=put(r,1,t,{alignment:{wrapText:true,vertical:'top'},font:{bold:!!b.h&&i===0}});ws.mergeCells(r,1,r,nc);ws.getRow(r).height=Math.max(16,Math.ceil(t.length/150)*15);r++});return}
   if(b.h){put(r,1,b.h,{font:{bold:true}});r++}
-  const cols=b.cols,off=b.nc?0:-1;
+  const cols=b.cols,bm={title:b.h||'',nc:!!b.nc,cols:cols||[],hdrRow:r,baseCol:b.nc?3:2,rows:[]};
   cols.forEach((h,i)=>{const cell=put(r,i+1,h,{font:{bold:true},alignment:{wrapText:true,horizontal:i?'center':'left',vertical:'middle'},border:{top:THIN,bottom:THIN}})});ws.getRow(r).height=cols.some(h=>/\n/.test(h))?32:18;r++;
+  let activeNote=null;
   b.rows.filter(q=>q.k!=='scr').forEach(q=>{const k=q.k||'r',bold=k==='h'||k==='s'||k==='t'||k==='g',c1=put(r,1,q.a||'',{font:{bold},alignment:{indent:q.i||0,wrapText:true,vertical:'top'}});
-   if(b.nc&&q.n)put(r,2,q.n[1],{font:{bold},alignment:{horizontal:'center'}});
+   if(b.nc&&q.n){put(r,2,q.n[1],{font:{bold},alignment:{horizontal:'center'}});activeNote=q.n}else if((q.i||0)<2)activeNote=null;
    const base=b.nc?3:2;(q.v||[]).forEach((v,i)=>{if(v==null||v==='')return;const num=typeof v==='object'?v.n:v,cell=put(r,base+i,num,{font:{bold},alignment:{horizontal:typeof v==='string'?'left':'right',vertical:'top',wrapText:typeof v==='string'}});
     if(typeof num==='number')cell.numFmt=typeof v==='object'&&v.d===0?XF0:XF});
    if(k==='t'||k==='g')for(let i=1;i<=cols.length;i++){const cell=ws.getCell(r,i);cell.border={top:THIN,bottom:k==='g'?{style:'double'}:THIN}}
-   if(typeof(q.v||[])[0]==='string'&&(q.a||'').length>70)ws.getRow(r).height=Math.ceil((q.a||'').length/70)*15;r++})});
- return ws}
+   bm.rows.push({row:r,k,label:q.a||'',indent:q.i||0,n:q.n||null,noteCtx:q.n||((q.i||0)===2?activeNote:null),valCount:(q.v||[]).length});
+   if(typeof(q.v||[])[0]==='string'&&(q.a||'').length>70)ws.getRow(r).height=Math.ceil((q.a||'').length/70)*15;r++});
+  if(curNote)curNote.blocks.push(bm);else blocks.push(bm);
+ });
+ if(ctx&&role==='note')ctx.noteGroups.push({tab:ws.name,legendRow,nc,notes:notesMeta});
+ return {ws,nc,legendRow,blocks,notesMeta}}
 function xlSigF(ws,nc){let r=ws.rowCount+2;const p=S.locked,d=sigDate(),pl=['Mumbai','Mumbai','Gurgaon'],cs=nc>=6?[1,3,5]:[1,3,4];
  const L1=['In terms of our report attached of even date','For Deloitte Haskins & Sells LLP','Chartered Accountants','(Registration No. 117366W/W-100018)','','Krunal Shah','Partner','Place: '+(p?pl[0]:''),'Date: '+(p?d:'')];
  const L2=['','For RPSG CAPITAL VENTURES FUND II','On Behalf of Trustee (Catalyst Trusteeship Limited)','','','Mr. Jagdish Kondur','(Authorised Signatory)','Place: '+(p?pl[1]:''),'Date: '+(p?d:'')];
  const L3=['','','On Behalf of Investment Manager','','','Mr Abhishek Goenka','(Authorised Signatory)','Place: '+(p?pl[2]:''),'Date: '+(p?d:'')];
  ws.getCell(r-1,1).value=FOOT;ws.getCell(r-1,1).font={italic:true};
  [L1,L2,L3].forEach((L,j)=>L.forEach((t,i)=>{const c=ws.getCell(r+i,cs[j]);c.value=t;c.alignment={wrapText:true,vertical:'top'};if(i===1||i===5)c.font={bold:true}}));ws.getRow(r+1).height=32;ws.getRow(r+2).height=32}
-function xlsxBook(wb){if(typeof ExcelJS==='undefined')return null;const x=fsCtx();if(!wb){wb=new ExcelJS.Workbook();wb.creator='RPSG Finance prototype';wb.created=new Date()}
- fsDocs(x).forEach(d=>{const bl=d.blocks.filter(b=>!b.scr).map(b=>({...b,nc:b.nc,rows:b.rows}));const ws=xlSheet(wb,d.sheet,d.title,bl);xlSig(ws,Math.max(...bl.map(b=>b.cols.length)))});
+function xlNewCtx(isFull){return {kind:S.kind,isFull:!!isFull,docs:[],docById:{},noteGroups:[],noteByKey:{},noteByNo:{},tableTabs:[],tableByName:{},tocTab:null,tocRows:[],ambiguous:[]}}
+function xlsxBook(wb,ctx){if(typeof ExcelJS==='undefined')return null;const x=fsCtx();if(!wb){wb=new ExcelJS.Workbook();wb.creator='RPSG Finance prototype';wb.created=new Date()}
+ fsDocs(x).forEach(d=>{const bl=d.blocks.filter(b=>!b.scr).map(b=>({...b,nc:b.nc,rows:b.rows}));const sm=xlSheet(wb,d.sheet,d.title,bl,ctx,'doc');if(ctx){const dm={id:d.id,sheet:d.sheet,title:d.title,nc:sm.nc,legendRow:sm.legendRow,blocks:sm.blocks};ctx.docs.push(dm);ctx.docById[d.id]=dm}xlSig(sm.ws,Math.max(...bl.map(b=>b.cols.length)))});
  const notes=fsNotes(x);
- (S.kind==='L'?NOTE_GROUPS_L:NOTE_GROUPS).forEach(g=>{const body=[];notes.filter(n=>g[1].includes(n.key)).forEach(n=>{body.push({t:'p',h:'Note '+n.no+': '+n.title,p:[]});n.blocks.filter(b=>!b.scr&&b.t!=='tie').forEach(b=>body.push(b))});
-  const ws=xlSheet(wb,g[0],'Notes forming part of the financial information for the year ended March 31, 2026',body);if(g[0]==='Notes 15-19'||g[0]==='Notes 26-34')xlSig(ws,6)});
+ (S.kind==='L'?NOTE_GROUPS_L:NOTE_GROUPS).forEach(g=>{const body=[];notes.filter(n=>g[1].includes(n.key)).forEach(n=>{body.push({t:'p',h:'Note '+n.no+': '+n.title,p:[],_noteKey:n.key,_noteNo:n.no,_noteTitle:n.title,_noteFeeds:n.feeds});n.blocks.filter(b=>!b.scr&&b.t!=='tie').forEach(b=>body.push(b))});
+  const sm=xlSheet(wb,g[0],'Notes forming part of the financial information for the year ended March 31, 2026',body,ctx,'note');if(g[0]==='Notes 15-19'||g[0]==='Notes 26-34')xlSig(sm.ws,6)});
  return wb}
-function fsXlsx(){if(S.role==='Admin'||S.tb.accepted<0)return;const draft=!S.locked,wb=xlsxBook();if(!wb){S.msg='The Excel library (ExcelJS, from cdnjs) could not be loaded — check the internet connection and reload.';return render()}
- wb.xlsx.writeBuffer().then(buf=>{download(FILE+'_v'+S.ver+(draft?'_NOT-FINAL':'')+'_FS-pack.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');log('FS pack downloaded (Excel)','Package v'+S.ver+' · signed layout · '+wb.worksheets.length+' tabs'+(draft?' · not final':''));render()}).catch(()=>{S.msg='Could not build the Excel file.';render()})}
+function fsXlsx(){if(S.role==='Admin'||S.tb.accepted<0)return;const draft=!S.locked,ctx=xlNewCtx(false),wb=xlsxBook(null,ctx);if(!wb){S.msg='The Excel library (ExcelJS, from cdnjs) could not be loaded — check the internet connection and reload.';return render()}
+ const lr=linkWorkbook(wb,ctx),sumStr=wb.worksheets.length+' tabs · '+lr.formulas+' formulas · '+lr.hyperlinks+' links · '+lr.plainMarked+' plain values';
+ wb.xlsx.writeBuffer().then(buf=>{download(FILE+'_v'+S.ver+(draft?'_NOT-FINAL':'')+'_FS-pack.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');log('FS pack downloaded (Excel)','Package v'+S.ver+' · signed layout · '+sumStr+(draft?' · not final':''));S.msg='Financial statements pack downloaded (Excel) · '+sumStr;render()}).catch(()=>{S.msg='Could not build the Excel file.';render()})}
 function xlSafeName(wb,raw){
  const base=String(raw||'Sheet').replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'Sheet';
  if(!wb.getWorksheet(base))return base;
@@ -1215,7 +1226,7 @@ function xlPut(ws,r,c,v,type,bold,widths){
  if(bold)cell.font={bold:true};
  if(widths)widths[idx]=Math.max(widths[idx]||12,Math.min(48,sv.length+3));
 }
-function xlTableSheet(wb,spec){
+function xlTableSheet(wb,spec,ctx){
  const name=xlSafeName(wb,spec.name),ws=wb.addWorksheet(name);
  const cols=spec.cols||[],types=spec.types||[],widths=cols.map(h=>Math.max(12,Math.min(48,String(h).length+3)));
  const numT=t=>t==='amt'||t==='rate'||t==='int'||t==='unit';
@@ -1223,30 +1234,38 @@ function xlTableSheet(wb,spec){
  ws.getCell(r,1).value=spec.title||name;ws.getCell(r,1).font={bold:true,size:13};r++;
  ws.getCell(r,1).value=spec.unit||'Amounts in Rs';ws.getCell(r,1).font={italic:true,size:10};r++;
  if(!S.locked){ws.getCell(r,1).value='NOT FINAL — not locked, not for audit';ws.getCell(r,1).font={bold:true,color:{argb:'FFB42318'}};r++}
+ const linkRow=r;r++;
+ const isSub=spec.name==='Sub schedules',legendRow=isSub?r++:0;
  const hdrRow=r;
  cols.forEach((h,i)=>{const c=ws.getCell(r,i+1);c.value=String(h);c.font={bold:true};c.alignment={wrapText:true,horizontal:numT(types[i])?'right':'left',vertical:'middle'};c.border={top:THIN,bottom:THIN}});
  ws.getRow(r).height=22;r++;
+ const mainRows=[];
  (spec.rows||[]).forEach(row=>{
   const isObj=!Array.isArray(row),arr=isObj?(row.c||[]):row,tot=isObj&&!!row.tot;
   arr.forEach((v,i)=>xlPut(ws,r,i+1,v,types[i],tot,widths));
   if(tot)for(let i=1;i<=cols.length;i++){ws.getCell(r,i).border={top:THIN,bottom:THIN}}
+  mainRows.push({row:r,tot,label:arr[0]!=null?String(arr[0]):''});
   r++;
  });
+ const extras=[];
  (spec.extras||[]).forEach(ex=>{
   r++;
   if(ex.title){ws.getCell(r,1).value=ex.title;ws.getCell(r,1).font={bold:true};r++}
-  const ec=ex.cols||[],et=ex.types||[];
+  const ec=ex.cols||[],et=ex.types||[],exHdr=r,exRows=[];
   ec.forEach((h,i)=>{const c=ws.getCell(r,i+1);c.value=String(h);c.font={bold:true};c.alignment={wrapText:true,horizontal:numT(et[i])?'right':'left',vertical:'middle'};c.border={top:THIN,bottom:THIN};widths[i]=Math.max(widths[i]||12,Math.min(48,String(h).length+3))});
   ws.getRow(r).height=20;r++;
   (ex.rows||[]).forEach(row=>{
    const isObj=!Array.isArray(row),arr=isObj?(row.c||[]):row,tot=isObj&&!!row.tot;
    arr.forEach((v,i)=>xlPut(ws,r,i+1,v,et[i],tot,widths));
    if(tot)for(let i=1;i<=ec.length;i++){ws.getCell(r,i).border={top:THIN,bottom:THIN}}
+   exRows.push({row:r,tot,label:arr[0]!=null?String(arr[0]):''});
    r++;
   });
+  extras.push({title:ex.title||'',hdrRow:exHdr,cols:ec,types:et,rows:exRows});
  });
  ws.views=[{state:'frozen',ySplit:hdrRow}];
  widths.forEach((w,i)=>{ws.getColumn(i+1).width=Math.max(12,Math.min(48,w))});
+ if(ctx){const tm={name,specName:spec.name,title:spec.title||name,what:spec.what||'',unit:spec.unit||'Amounts in Rs',isSub,linkRow,legendRow,hdrRow,cols,types,rows:mainRows,extras};ctx.tableTabs.push(tm);ctx.tableByName[name]=tm}
  return {name,rows:(spec.rows||[]).length};
 }
 function fsFullTabsL(){
@@ -1433,14 +1452,14 @@ function fsFullTabsF(){
 function fsFull(){
  if(S.role==='Admin'||S.tb.accepted<0)return;
  if(typeof ExcelJS==='undefined'){S.msg='The Excel library (ExcelJS, from cdnjs) could not be loaded — check the internet connection and reload.';return render()}
- const draft=!S.locked,wb=new ExcelJS.Workbook();wb.creator='RPSG Finance prototype';wb.created=new Date();
+ const draft=!S.locked,wb=new ExcelJS.Workbook(),ctx=xlNewCtx(true);wb.creator='RPSG Finance prototype';wb.created=new Date();
  const toc=wb.addWorksheet('Contents');
- xlsxBook(wb);
+ xlsxBook(wb,ctx);
  const fsTabs=wb.worksheets.slice(1).map(ws=>({name:ws.name,what:ws.getCell(2,1).value||ws.name,src:'Derived by the app',rows:ws.rowCount,status:'Loaded'}));
  const inSpecs=S.kind==='L'?fsFullTabsL():fsFullTabsF();
  const inRows=inSpecs.map(sp=>{
   if(!sp.loaded)return {name:sp.name,what:sp.what,src:sp.src||'—',rows:0,status:'Not loaded'};
-  const res=xlTableSheet(wb,sp);
+  const res=xlTableSheet(wb,sp,ctx);
   return {name:res.name,what:sp.what,src:sp.src,rows:res.rows,status:'Loaded'};
  });
  let r=1;
@@ -1453,17 +1472,697 @@ function fsFull(){
  const tocHdr=r;
  ['Tab name','What it is','Source','Rows','Status'].forEach((h,i)=>{const c=toc.getCell(r,i+1);c.value=h;c.font={bold:true};c.alignment={horizontal:i===3?'right':'left',vertical:'middle'};c.border={top:THIN,bottom:THIN}});
  toc.getRow(r).height=20;r++;
+ ctx.tocTab=toc.name;
  [...fsTabs,...inRows].forEach(it=>{
   xlPut(toc,r,1,it.name,'text',false);
   xlPut(toc,r,2,it.what,'text',false);
   xlPut(toc,r,3,it.src,'text',false);
   xlPut(toc,r,4,it.rows,'int',false);
   xlPut(toc,r,5,it.status,'text',false);
+  ctx.tocRows.push({row:r,name:it.name,status:it.status});
   r++;
  });
  toc.views=[{state:'frozen',ySplit:tocHdr}];
  [34,42,38,12,14].forEach((w,i)=>{toc.getColumn(i+1).width=w});
- wb.xlsx.writeBuffer().then(buf=>{download(FILE+'_v'+S.ver+(draft?'_NOT-FINAL':'')+'_Full-workbook.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');log('Full workbook downloaded (Excel)','Package v'+S.ver+' · '+wb.worksheets.length+' tabs'+(draft?' · not final':''));render()}).catch(()=>{S.msg='Could not build the Excel file.';render()});
+ const lr=linkWorkbook(wb,ctx),sumStr=wb.worksheets.length+' tabs · '+lr.formulas+' formulas · '+lr.hyperlinks+' links · '+lr.plainMarked+' plain values';
+ wb.xlsx.writeBuffer().then(buf=>{download(FILE+'_v'+S.ver+(draft?'_NOT-FINAL':'')+'_Full-workbook.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');log('Full workbook downloaded (Excel)','Package v'+S.ver+' · '+sumStr+(draft?' · not final':''));S.msg='Full workbook downloaded (Excel) · '+sumStr;render()}).catch(()=>{S.msg='Could not build the Excel file.';render()});
+}
+function linkWorkbook(wb,ctx){
+ wb.calcProperties=Object.assign({},wb.calcProperties||{},{fullCalcOnLoad:true});
+ const counters={formulas:0,hyperlinks:0,plainMarked:0,skippedAmbiguous:0};
+ const evalCache={};
+ const lwSh=s=>"'"+String(s).replace(/'/g,"''")+"'";
+ const lwCol=n=>{let s='';while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
+ const lwColN=c=>{let n=0;for(let i=0;i<c.length;i++)n=n*26+(c.charCodeAt(i)-64);return n};
+ const lwSplit=a=>{const m=/^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(String(a||'').trim());return m?[m[1].toUpperCase(),+m[2],lwColN(m[1].toUpperCase())]:null};
+ const isPlainNum=c=>c&&typeof c.value==='number'&&Number.isFinite(c.value);
+ const rawNum=(ws,r,c)=>{const v=ws.getCell(r,c).value;if(typeof v==='number'&&Number.isFinite(v))return v;if(v&&typeof v==='object'&&'formula'in v&&typeof v.result==='number'&&Number.isFinite(v.result))return v.result;return null};
+ const getLiveNum=(ws,r,c)=>{const k=ws.name+'!'+lwCol(c)+r;if(evalCache[k]!==undefined)return evalCache[k];return rawNum(ws,r,c)};
+ function lwTokenize(expr){
+  const toks=[];let i=0,n=expr.length;
+  while(i<n){
+   const ch=expr[i];
+   if(/\s/.test(ch)){i++;continue}
+   if('+-*/(),'.includes(ch)){toks.push({t:ch});i++;continue}
+   if(ch==="'"){
+    let s='';i++;
+    while(i<n){if(expr[i]==="'"&&expr[i+1]==="'"){s+="'";i+=2}else if(expr[i]==="'"){i++;break}else{s+=expr[i++]}}
+    if(expr[i]!=='!')return null;
+    i++;
+    const m=/^([A-Za-z]{1,3}\d+(?::[A-Za-z]{1,3}\d+)?)/.exec(expr.slice(i));if(!m)return null;
+    i+=m[1].length;toks.push({t:'ref',sh:s,ref:m[1].toUpperCase()});continue;
+   }
+   if(/[0-9.]/.test(ch)){
+    const m=/^(\d+(?:\.\d+)?)/.exec(expr.slice(i));if(!m)return null;
+    i+=m[1].length;toks.push({t:'num',v:parseFloat(m[1])});continue;
+   }
+   if(/[A-Za-z]/.test(ch)){
+    if(expr.slice(i,i+4).toUpperCase()==='SUM('){i+=3;toks.push({t:'sum'});continue}
+    if(expr.slice(i,i+6).toUpperCase()==='ROUND('){i+=5;toks.push({t:'round'});continue}
+    const m=/^([A-Za-z]{1,3}\d+(?::[A-Za-z]{1,3}\d+)?)/.exec(expr.slice(i));
+    if(!m)return null;
+    i+=m[1].length;toks.push({t:'ref',sh:null,ref:m[1].toUpperCase()});continue;
+   }
+   return null;
+  }
+  return toks;
+ }
+ function readCellEval(sh,addr,visiting){
+  const k=sh+'!'+addr;
+  if(evalCache[k]!==undefined)return evalCache[k];
+  const ws=wb.getWorksheet(sh);if(!ws)return NaN;
+  const sp=lwSplit(addr);if(!sp)return NaN;
+  const v=ws.getCell(sp[1],sp[2]).value;
+  if(v==null||v==='')return 0;
+  if(typeof v==='number')return Number.isFinite(v)?v:NaN;
+  if(typeof v==='object'&&'formula'in v){
+   if(visiting.has(k))return NaN;
+   visiting.add(k);const res=lwEval(v.formula,sh,visiting);visiting.delete(k);
+   if(Number.isFinite(res))evalCache[k]=res;
+   return res;
+  }
+  return NaN;
+ }
+ function lwEval(expr,curSh,visiting){
+  const toks=lwTokenize(String(expr||''));if(!toks||!toks.length)return NaN;
+  let pos=0;const peek=()=>toks[pos],next=()=>toks[pos++];
+  function parseExpr(){
+   let v=parseTerm();
+   while(peek()&&(peek().t==='+'||peek().t==='-')){const op=next().t,r=parseTerm();v=op==='+'?v+r:v-r}
+   return v;
+  }
+  function parseTerm(){
+   let v=parseUnary();
+   while(peek()&&(peek().t==='*'||peek().t==='/')){const op=next().t,r=parseUnary();if(op==='/'&&Math.abs(r)<1e-12)return NaN;v=op==='*'?v*r:v/r}
+   return v;
+  }
+  function parseUnary(){
+   if(peek()&&peek().t==='+'){next();return parseUnary()}
+   if(peek()&&peek().t==='-'){next();return -parseUnary()}
+   return parsePrimary();
+  }
+  function parsePrimary(){
+   const tk=peek();if(!tk)return NaN;
+   if(tk.t==='num'){next();return tk.v}
+   if(tk.t==='('){next();const v=parseExpr();if(!peek()||peek().t!==')')return NaN;next();return v}
+   if(tk.t==='ref'){
+    next();if(tk.ref.includes(':'))return NaN;
+    return readCellEval(tk.sh||curSh,tk.ref,visiting);
+   }
+   if(tk.t==='round'){
+    next();if(!peek()||peek().t!=='(')return NaN;next();
+    const x=parseExpr();if(!peek()||peek().t!==',')return NaN;next();
+    const dg=peek();if(!dg||dg.t!=='num')return NaN;next();
+    if(!peek()||peek().t!==')')return NaN;next();
+    const f=Math.pow(10,dg.v);return Math.sign(x)*Math.round(Math.abs(x)*f+1e-9)/f;
+   }
+   if(tk.t==='sum'){
+    next();if(!peek()||peek().t!=='(')return NaN;next();
+    let s=0;
+    if(peek()&&peek().t!==')'){
+     while(true){
+      if(peek()&&peek().t==='ref'&&peek().ref.includes(':')){
+       const rt=next(),[a1,a2]=rt.ref.split(':'),p1=lwSplit(a1),p2=lwSplit(a2),sh=rt.sh||curSh,ws=wb.getWorksheet(sh);
+       if(!p1||!p2||!ws)return NaN;
+       const r0=Math.min(p1[1],p2[1]),r1=Math.max(p1[1],p2[1]),c0=Math.min(p1[2],p2[2]),c1=Math.max(p1[2],p2[2]);
+       for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+        const cv=ws.getCell(r,c).value;
+        if(cv==null||cv===''||typeof cv==='string')continue;
+        const val=readCellEval(sh,lwCol(c)+r,visiting);
+        if(!Number.isFinite(val))return NaN;
+        s+=val;
+       }
+      }else{s+=parseExpr()}
+      if(peek()&&peek().t===','){next();continue}
+      break;
+     }
+    }
+    if(!peek()||peek().t!==')')return NaN;
+    next();return s;
+   }
+   return NaN;
+  }
+  const out=parseExpr();
+  return pos===toks.length&&Number.isFinite(out)?out:NaN;
+ }
+ function trySetFormula(ws,row,col,expr){
+  const cell=ws.getCell(row,col);
+  if(!isPlainNum(cell))return false;
+  const orig=cell.value,addr=lwCol(col)+row,key=ws.name+'!'+addr;
+  const val=lwEval(expr,ws.name,new Set([key]));
+  if(!Number.isFinite(val)||Math.abs(val-orig)>0.005)return false;
+  cell.value={formula:expr,result:orig};
+  evalCache[key]=val;
+  counters.formulas++;
+  return true;
+ }
+ function sumOrPlusExpr(colLtr,rows){
+  if(!rows.length)return '';
+  if(rows.length===1)return colLtr+rows[0].row;
+  const r0=rows[0].row,r1=rows[rows.length-1].row;
+  return r1-r0+1===rows.length?'SUM('+colLtr+r0+':'+colLtr+r1+')':rows.map(x=>colLtr+x.row).join('+');
+ }
+ const KW_STOP=new Set(['of','the','and','for','in','on','at','as','to','by','from','with','during','year','total','amount','amounts','rs','lacs','lakhs','per','working','schedule','march','2025','2026','31','03','fy26','closing','opening','balance','balances','current','non','other','less','add','net','gross','ended','a','b','c','i','ii','iii','iv','note','refer','placeholder','as','on','new','detailed','summary','breakup','mar','26','derived','app','inr']);
+ const KW_EXP={ppe:['property','plant','equipment','computers','furniture','leasehold','depreciation'],prov:['provision','provisions','expenses'],mf:['mutual','fund','funds','overnight','quoted','investments'],mgmt:['management'],opps:['opportunity'],opp:['opportunity'],rou:['right','use','asset','assets'],sd:['security','deposit'],exp:['expense','expenses','operating'],pay:['payables','payroll'],prep:['prepaid'],ref:['referral'],trail:['trial'],pf:['portfolio','investments'],fv:['fair','value'],tb:['trial','balance','ledger']};
+ function lwKeywords(str,expand){
+  const toks=String(str||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(w=>w.length>=2&&!KW_STOP.has(w));
+  const out=new Set(toks);
+  if(expand)toks.forEach(w=>{if(KW_EXP[w])KW_EXP[w].forEach(e=>out.add(e))});
+  return out;
+ }
+ function kwShare(a,b){let n=0;a.forEach(w=>{if(b.has(w))n++});return n}
+ // ---- Rule 2.e: inside input tabs (Full workbook only)
+ function applyInputTabRules(tm){
+  const ws=wb.getWorksheet(tm.name);if(!ws)return;
+  const hdrIdx=re=>tm.cols.findIndex(h=>re.test(String(h||'')))+1;
+  if(tm.specName==='PPE 31.03.2026'){
+   const rows=tm.rows;
+   rows.forEach(rm=>{trySetFormula(ws,rm.row,5,'SUM(B'+rm.row+':D'+rm.row+')')});
+   if(rows.length>=9){
+    for(let c=2;c<=5;c++){
+     const C=lwCol(c);
+     trySetFormula(ws,rows[3].row,c,C+rows[0].row+'+'+C+rows[1].row+'-'+C+rows[2].row);
+     trySetFormula(ws,rows[7].row,c,C+rows[4].row+'+'+C+rows[5].row+'-'+C+rows[6].row);
+     trySetFormula(ws,rows[8].row,c,C+rows[3].row+'-'+C+rows[7].row);
+    }
+   }
+   return;
+  }
+  if(tm.specName==='Prov 31.03'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,7,'C'+rm.row+'+D'+rm.row+'-E'+rm.row+'-F'+rm.row)});
+  }else if(tm.specName==='Trade pay 31.03'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{
+    const gstYes=/^yes$/i.test(String(ws.getCell(rm.row,8).value||''));
+    trySetFormula(ws,rm.row,10,'F'+rm.row+'*(1+G'+rm.row+'/100)'+(gstYes?'*1.18':''));
+    trySetFormula(ws,rm.row,11,'F'+rm.row+'*(1+G'+rm.row+'/100)*I'+rm.row+'/100');
+    trySetFormula(ws,rm.row,12,'C'+rm.row+'-D'+rm.row+'-E'+rm.row+'+J'+rm.row+'-K'+rm.row);
+   });
+  }else if(tm.specName==='Prepaid exp 31.03'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,10,'F'+rm.row+'-I'+rm.row)});
+  }else if(tm.specName==='Opps Fund I- mgmt fees'||tm.specName==='Fund II mgmt fees'){
+   const hasDiv=tm.cols.some(c=>/divestment/i.test(c)),rateCol=hasDiv?5:4,pStart=rateCol+1,totCol=tm.cols.length,perRows=(tm.extras[0]&&tm.extras[0].rows)||[];
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{
+    perRows.forEach((pr,pi)=>{
+     const pCol=pStart+pi,rC=lwCol(rateCol),lastDiv=hasDiv&&pi===perRows.length-1;
+     const base=lastDiv?'(C'+rm.row+'-D'+rm.row+')':'C'+rm.row;
+     trySetFormula(ws,rm.row,pCol,base+'*'+rC+rm.row+'/E'+pr.row+'*D'+pr.row);
+    });
+    if(totCol>pStart)trySetFormula(ws,rm.row,totCol,'SUM('+lwCol(pStart)+rm.row+':'+lwCol(totCol-1)+rm.row+')');
+   });
+  }else if(tm.specName==='Referral Fee 25-26'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,4,'B'+rm.row+'*C'+rm.row)});
+  }else if(tm.specName==='Referral Fees 25-26'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,5,'B'+rm.row+'*D'+rm.row)});
+  }else if(tm.specName==='Payroll register (3)'){
+   tm.rows.filter(r=>!r.tot&&!/^(row total|register total|as per fs|difference)/i.test(r.label)).forEach(rm=>{trySetFormula(ws,rm.row,14,'SUM(B'+rm.row+':M'+rm.row+')')});
+   const rReg=tm.rows.find(r=>/^register total/i.test(r.label)),rFs=tm.rows.find(r=>/^as per fs/i.test(r.label)),rDiff=tm.rows.find(r=>/^difference/i.test(r.label));
+   if(rReg&&rFs&&rDiff){if(!trySetFormula(ws,rDiff.row,14,'N'+rReg.row+'-N'+rFs.row))trySetFormula(ws,rDiff.row,14,'N'+rFs.row+'-N'+rReg.row)}
+  }else if(tm.specName==='Exp-summary'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,6,'SUM(B'+rm.row+':E'+rm.row+')')});
+  }else if(tm.specName==='MF 31.03'){
+   if(ctx.kind==='L'){
+    tm.rows.forEach(rm=>{if(/^redemption$/i.test(String(ws.getCell(rm.row,2).value||'')))trySetFormula(ws,rm.row,7,'E'+rm.row+'-F'+rm.row)});
+   }else{
+    const dataRows=tm.rows.filter(r=>!r.tot);
+    dataRows.forEach(rm=>{
+     if(/^redemption$/i.test(String(ws.getCell(rm.row,2).value||''))){
+      trySetFormula(ws,rm.row,8,'E'+rm.row+'*G'+rm.row);
+      trySetFormula(ws,rm.row,9,'C'+rm.row+'-H'+rm.row);
+     }
+    });
+    const sumEx=tm.extras.find(e=>/summary/i.test(e.title));
+    if(sumEx&&dataRows.length){
+     const rg=sumEx.rows.find(r=>/realised gain/i.test(r.label));
+     if(rg)trySetFormula(ws,rg.row,2,'SUM(I'+dataRows[0].row+':I'+dataRows[dataRows.length-1].row+')');
+    }
+   }
+  }else if(tm.specName==='Trail Balance Mar 26'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,6,'C'+rm.row+'+D'+rm.row+'-E'+rm.row)});
+  }else if(tm.specName==='Portfolio Valuation (2)'){
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{trySetFormula(ws,rm.row,6,'E'+rm.row+'-C'+rm.row+'-D'+rm.row)});
+   const addEx=tm.extras.find(e=>/portfolio additions/i.test(e.title));
+   if(addEx)addEx.rows.forEach(rm=>{trySetFormula(ws,rm.row,5,'D'+rm.row+'/C'+rm.row)});
+  }
+  // Vertical SUM on tot:true rows (main table + extras)
+  const applyTotRows=(rows,types)=>{
+   for(let i=0;i<rows.length;i++){
+    if(!rows[i].tot)continue;
+    let start=i-1;while(start>=0&&!rows[start].tot)start--;
+    const slice=rows.slice(start+1,i);if(!slice.length)continue;
+    for(let c=1;c<=types.length;c++){
+     if(!['amt','int','unit'].includes(types[c-1]))continue;
+     const C=lwCol(c);
+     if(slice.some(s=>rawNum(ws,s.row,c)!==null))trySetFormula(ws,rows[i].row,c,'SUM('+C+slice[0].row+':'+C+slice[slice.length-1].row+')');
+    }
+   }
+  };
+  applyTotRows(tm.rows,tm.types);
+  tm.extras.forEach(ex=>applyTotRows(ex.rows,ex.types));
+  if(tm.specName==='Unit Capital 31.03'){
+   const totRow=tm.rows.find(r=>r.tot);
+   const cCom=hdrIdx(/^commitment/i),cSh=hdrIdx(/^share of commitment/i),cOp=hdrIdx(/^opening/i);
+   const cCalled=[],cRecv=[];
+   tm.cols.forEach((h,i)=>{if(/\bcalled \(/i.test(h))cCalled.push(i+1);else if(/\breceived \(/i.test(h))cRecv.push(i+1)});
+   const cTotC=hdrIdx(/^total called/i),cTotR=hdrIdx(/^total received/i),cUnd=hdrIdx(/^undrawn/i),cUni=hdrIdx(/^units$/i);
+   tm.rows.filter(r=>!r.tot).forEach(rm=>{
+    if(totRow&&cCom&&cSh)trySetFormula(ws,rm.row,cSh,lwCol(cCom)+rm.row+'/'+lwCol(cCom)+totRow.row+'*100');
+    if(cOp&&cCalled.length&&cTotC)trySetFormula(ws,rm.row,cTotC,[cOp,...cCalled].map(c=>lwCol(c)+rm.row).join('+'));
+    if(cOp&&cRecv.length&&cTotR)trySetFormula(ws,rm.row,cTotR,[cOp,...cRecv].map(c=>lwCol(c)+rm.row).join('+'));
+    if(cCom&&cTotC&&cUnd)trySetFormula(ws,rm.row,cUnd,lwCol(cCom)+rm.row+'-'+lwCol(cTotC)+rm.row);
+    if(cTotR&&cUni)trySetFormula(ws,rm.row,cUni,lwCol(cTotR)+rm.row+'/10000');
+   });
+   if(totRow)applyTotRows(tm.rows,tm.types);
+  }
+ }
+ // ---- Rule 2.e & 2.f on Sub schedules
+ function applySubRules(tm){
+  const ws=wb.getWorksheet(tm.name);if(!ws)return;
+  tm.extras.forEach(ex=>{
+   if(/tax computation/i.test(ex.title)){
+    const biz=ex.rows.find(r=>/income from business/i.test(r.label)),inc=ex.rows.find(r=>/total taxable income/i.test(r.label)),tax=ex.rows.find(r=>/total tax liability/i.test(r.label)),ctax=ex.rows.find(r=>/current tax/i.test(r.label)),cap=ex.rows.find(r=>/capital gains/i.test(r.label));
+    if(biz){const bi=ex.rows.indexOf(biz);if(bi>0)trySetFormula(ws,biz.row,2,'SUM(B'+ex.rows[0].row+':B'+ex.rows[bi-1].row+')')}
+    if(inc&&biz&&cap)trySetFormula(ws,inc.row,2,'B'+biz.row+'-B'+cap.row);
+    if(ctax&&tax)trySetFormula(ws,ctax.row,2,'B'+tax.row+'/100000');
+   }else if(/trusteeship fee working/i.test(ex.title)){
+    const fee=ex.rows.find(r=>/fee amount/i.test(r.label)),dd=ex.rows.find(r=>/days elapsed/i.test(r.label)),exR=ex.rows.find(r=>/expensed/i.test(r.label)),pre=ex.rows.find(r=>/prepaid/i.test(r.label));
+    if(fee&&dd&&exR)trySetFormula(ws,exR.row,2,'B'+fee.row+'/365*B'+dd.row);
+    if(fee&&exR&&pre)trySetFormula(ws,pre.row,2,'B'+fee.row+'-B'+exR.row);
+   }
+  });
+  // Rule 2.f: Difference = TB - Working (or Working - TB)
+  tm.rows.forEach(rm=>{
+   if(!trySetFormula(ws,rm.row,5,'B'+rm.row+'-D'+rm.row))trySetFormula(ws,rm.row,5,'D'+rm.row+'-B'+rm.row);
+  });
+ }
+ // ---- Rule 2.a: Total / subtotal rows inside Statements & Notes
+ function applyBlockTotals(ws,bm,pass){
+  const nCols=bm.cols.length,rows=bm.rows;
+  const totColIndices=[];
+  bm.cols.forEach((h,i)=>{if(/^total\b/i.test(String(h||'').trim())&&i+1>=bm.baseCol)totColIndices.push(i+1)});
+  const applyHoriz=(rm)=>{
+   totColIndices.forEach(tc=>{
+    const h=String(bm.cols[tc-1]||'').trim();
+    if(/total fair value/i.test(h)&&tc-3>=bm.baseCol){
+     trySetFormula(ws,rm.row,tc,'SUM('+lwCol(tc-3)+rm.row+':'+lwCol(tc-1)+rm.row+')');
+    }else if(tc>bm.baseCol){
+     trySetFormula(ws,rm.row,tc,'SUM('+lwCol(bm.baseCol)+rm.row+':'+lwCol(tc-1)+rm.row+')');
+    }
+   });
+  };
+  if(pass!=='tot'){rows.filter(r=>r.k==='r').forEach(applyHoriz);return}
+  for(let ri=0;ri<rows.length;ri++){
+   const rm=rows[ri],k=rm.k,lab=rm.label.trim();
+   for(let c=bm.baseCol;c<=nCols;c++){
+    if(!isPlainNum(ws.getCell(rm.row,c)))continue;
+    const C=lwCol(c);
+    if(k==='r'){
+     if(/as at march 31, 2025/i.test(lab)&&ri>3&&rows.slice(0,ri).some(x=>/net carrying amount/i.test(x.label))){
+      const ts=rows.slice(0,ri).filter(x=>(x.k==='t'||x.k==='g')&&/as at march 31, 2025/i.test(x.label)&&getLiveNum(ws,x.row,c)!==null);
+      if(ts.length>=2)trySetFormula(ws,rm.row,c,C+ts[0].row+'-'+C+ts[1].row);
+     }else if(/as at the end of the year/i.test(lab)&&ri>=2&&/beginning/i.test(rows[ri-2].label)&&/during/i.test(rows[ri-1].label)){
+      trySetFormula(ws,rm.row,c,C+rows[ri-2].row+'+'+C+rows[ri-1].row);
+     }
+     continue;
+    }
+    if(k!=='t'&&k!=='g')continue;
+    // 1. PPE roll-forward (April 01 + Additions/Dep - Disposals)
+    if(ri>=3&&rows[ri-3].k==='r'&&rows[ri-2].k==='r'&&rows[ri-1].k==='r'&&/april 01/i.test(rows[ri-3].label)&&/additions|depreciation/i.test(rows[ri-2].label)&&/disposal/i.test(rows[ri-1].label)){
+     if(trySetFormula(ws,rm.row,c,C+rows[ri-3].row+'+'+C+rows[ri-2].row+'-'+C+rows[ri-1].row))continue;
+    }
+    // 2. Net carrying amount (Gross_t - Acc_t)
+    if((/net carrying amount/i.test(lab)||(ri>0&&/net carrying amount/i.test(rows[ri-1].label)))&&ri>=2){
+     let ts=rows.slice(0,ri).filter(x=>x.k==='t'&&getLiveNum(ws,x.row,c)!==null);
+     if(/2026/.test(lab)){const t26=ts.filter(x=>/2026/.test(x.label));if(t26.length>=2)ts=t26}
+     if(ts.length>=2&&trySetFormula(ws,rm.row,c,C+ts[ts.length-2].row+'-'+C+ts[ts.length-1].row))continue;
+    }
+    // Collect boundaries above ri
+    const collectR=(stopOnS)=>{
+     const out=[];
+     for(let j=ri-1;j>=0;j--){
+      const rk=rows[j].k;
+      if(rk==='h'||rk==='t'||rk==='g')break;
+      if(stopOnS&&rk==='s')break;
+      if(rk==='r'&&getLiveNum(ws,rows[j].row,c)!==null)out.unshift(rows[j]);
+     }
+     return out;
+    };
+    const rTight=collectR(true),rSpan=collectR(false);
+    // 3. Contiguous / spanning SUM of 'r' rows
+    const spanFirst=lab!==''&&rSpan.length>rTight.length&&!/adjustments|working capital/i.test(rows.slice(Math.max(0,ri-12),ri).filter(x=>x.k==='s').map(x=>x.label).join(' '));
+    const order=spanFirst?[rSpan,rTight]:[rTight,rSpan];
+    let done=false;
+    for(const cand of order){if(cand.length&&trySetFormula(ws,rm.row,c,sumOrPlusExpr(C,cand))){done=true;break}}
+    if(done)continue;
+    // 4. Sum of 't' section totals since previous 'g' row
+    const tSinceG=[];
+    for(let j=ri-1;j>=0;j--){if(rows[j].k==='g')break;if(rows[j].k==='t'&&getLiveNum(ws,rows[j].row,c)!==null)tSinceG.unshift(rows[j])}
+    if(tSinceG.length>=2&&trySetFormula(ws,rm.row,c,tSinceG.map(x=>C+x.row).join('+')))continue;
+    // 5. Difference of last 2 't' rows (Income - Expenditure, Revenue - Expenses)
+    const allT=rows.slice(0,ri).filter(x=>x.k==='t'&&getLiveNum(ws,x.row,c)!==null);
+    if(allT.length>=2&&trySetFormula(ws,rm.row,c,C+allT[allT.length-2].row+'-'+C+allT[allT.length-1].row))continue;
+    // 6. Sum of last 2 't' or ('g' + 't') rows
+    const allTG=rows.slice(0,ri).filter(x=>(x.k==='t'||x.k==='g')&&getLiveNum(ws,x.row,c)!==null);
+    if(allTG.length>=2&&trySetFormula(ws,rm.row,c,C+allTG[allTG.length-2].row+'+'+C+allTG[allTG.length-1].row))continue;
+    // 7. Previous 't'/'g' row +/- intervening 'r' rows
+    if(allTG.length>=1){
+     const prev=allTG[allTG.length-1],pIdx=rows.indexOf(prev),rBet=rows.slice(pIdx+1,ri).filter(x=>x.k==='r'&&getLiveNum(ws,x.row,c)!==null);
+     if(rBet.length){
+      if(trySetFormula(ws,rm.row,c,C+prev.row+'+'+rBet.map(x=>C+x.row).join('+')))continue;
+      if(trySetFormula(ws,rm.row,c,C+prev.row+'-'+rBet.map(x=>C+x.row).join('-')))continue;
+     }
+    }
+    // 8. Row(s) above nearest 's' + previous 't' row (CF Operating before WC; Note 16 Total A+B)
+    if(allT.length>=1){
+     const prevT=allT[allT.length-1],pIdx=rows.indexOf(prevT);
+     let sIdx=-1;for(let j=pIdx-1;j>=0;j--){if(rows[j].k==='s'){sIdx=j;break}if(rows[j].k==='h'||rows[j].k==='t'||rows[j].k==='g')break}
+     if(sIdx>0){
+      const rAbove=[];for(let j=sIdx-1;j>=0;j--){if(rows[j].k==='h'||rows[j].k==='t'||rows[j].k==='g')break;if(rows[j].k==='r'&&getLiveNum(ws,rows[j].row,c)!==null)rAbove.unshift(rows[j])}
+      if(rAbove.length&&trySetFormula(ws,rm.row,c,rAbove.map(x=>C+x.row).join('+')+'+'+C+prevT.row))continue;
+     }
+    }
+    // 9. Multi-'h' blocks closing 'r' rows (e.g. Fund II Note 6 Unit capital Total)
+    const hIdxs=rows.slice(0,ri).map((x,idx)=>x.k==='h'?idx:-1).filter(idx=>idx>=0);
+    if(hIdxs.length>=2){
+     const picks=[];
+     for(let hi=0;hi<hIdxs.length;hi++){
+      const end=hi+1<hIdxs.length?hIdxs[hi+1]:ri;
+      const seg=rows.slice(hIdxs[hi]+1,end).filter(x=>x.k==='r'&&getLiveNum(ws,x.row,c)!==null);
+      if(seg.length)picks.push(seg[seg.length-1]);
+     }
+     if(picks.length>=2)trySetFormula(ws,rm.row,c,picks.map(x=>C+x.row).join('+'));
+    }
+   }
+   applyHoriz(rm);
+  }
+ }
+ // ---- Year mapping helper for Statement/Note columns
+ function colYearsMap(bm,isNote){
+  const map={};
+  for(let c=bm.baseCol;c<=bm.cols.length;c++){
+   const h=String(bm.cols[c-1]||'');
+   if(isNote&&/\bunits\b/i.test(h)&&!/lacs|lakhs/i.test(h))continue;
+   if(/2026/.test(h))map[c]='2026';
+   else if(/2025/.test(h))map[c]='2025';
+   else if(isNote&&/total/i.test(h))map[c]='total';
+   else if(!isNote&&/2026/.test(bm.title))map[c]='2026';
+   else if(!isNote&&/2025/.test(bm.title))map[c]='2025';
+  }
+  return map;
+ }
+ // ---- Rule 2.b: Statement line -> Note link
+ function linkDocToNotes(doc){
+  const ws=wb.getWorksheet(doc.sheet);if(!ws)return;
+  doc.blocks.forEach(bm=>{
+   const yMap=colYearsMap(bm,false);
+   bm.rows.forEach(rm=>{
+    if(rm.k!=='r'||!rm.noteCtx)return;
+    const [nk,dispNo]=rm.noteCtx;
+    const note=ctx.noteByKey[nk]||(ctx.noteByNo[String(dispNo).replace(/[A-Za-z()]/g,'')]||[])[0];
+    if(!note)return;
+    const noteWs=wb.getWorksheet(note.tab);if(!noteWs)return;
+    const subTag=String(dispNo).toLowerCase();
+    for(let c=bm.baseCol;c<bm.baseCol+rm.valCount;c++){
+     if(!isPlainNum(ws.getCell(rm.row,c)))continue;
+     const orig=ws.getCell(rm.row,c).value,yr=yMap[c]||null,cands=[];
+     note.blocks.forEach(nb=>{
+      const ny=colYearsMap(nb,true);
+      let sec='';
+      nb.rows.forEach(nrm=>{
+       if(nrm.k==='h'||nrm.k==='s'){sec=nrm.label;return}
+       const nCols=[];
+       for(let nc=nb.baseCol;nc<=nb.cols.length;nc++){
+        const ch=String(nb.cols[nc-1]||'');
+        if(ny[nc]==='total'&&yr&&new RegExp(yr).test(nrm.label))nCols.push({nc,pri:0});
+        else if(!yr||ny[nc]===yr){
+         const isFv=/fair value/i.test(ch),isCost=/^cost/i.test(ch);
+         nCols.push({nc,pri:isFv?0:isCost?3:1});
+        }
+       }
+       nCols.forEach(({nc,pri})=>{
+        const nv=getLiveNum(noteWs,nrm.row,nc);if(nv===null)return;
+        let p=pri;
+        const lsc=fbLabelScore(rm.label,nrm.label);
+        const bsc=nb.title?fbLabelScore(rm.label,nb.title):0;
+        const secNorm=(nb.title+' '+sec+' '+nrm.label).toLowerCase();
+        const isTot=nrm.k==='t'||nrm.k==='g';
+        if(subTag.includes('a')&&(/\(\s*a\s*\)|non[\s-]current/.test(secNorm)))p-=0.5;
+        if(subTag.includes('b')&&(/\(\s*b\s*\)|\bcurrent\b/.test(secNorm)))p-=0.5;
+        if(subTag==='15a'&&/\bcurrent\b/.test(secNorm)&&!/non[\s-]current/.test(secNorm))p-=1;
+        if(subTag==='15b'&&/non[\s-]current/.test(secNorm))p-=1;
+        if(subTag==='16a'&&/non[\s-]current/.test(secNorm))p-=1;
+        if(subTag==='16b'&&/total current/.test(nrm.label.toLowerCase()))p-=1;
+        if(lsc>=0.65)p-=lsc;
+        else if(isTot)p-=0.4;
+        if(bsc>=0.5)p-=bsc*0.5;
+        if(Math.abs(orig)<0.005&&!isTot&&lsc<0.7)return;
+        cands.push({row:nrm.row,col:nc,pri:p,val:nv,lsc});
+       });
+      });
+     });
+     cands.sort((a,b)=>a.pri-b.pri);
+     let linked=false;
+     for(const cd of cands){
+      const ref=lwSh(note.tab)+'!'+lwCol(cd.col)+cd.row;
+      if(Math.abs(cd.val-orig)<=0.005&&trySetFormula(ws,rm.row,c,ref)){linked=true;break}
+     }
+     if(!linked&&Math.abs(orig)>=0.005){
+      for(const cd of cands){
+       const ref='-'+lwSh(note.tab)+'!'+lwCol(cd.col)+cd.row;
+       if(Math.abs(-cd.val-orig)<=0.005&&trySetFormula(ws,rm.row,c,ref)){break}
+      }
+     }
+    }
+   });
+  });
+ }
+ // ---- Rule 2.c: Cross-statement links
+ function linkCrossStatements(){
+  const pool=[];
+  ['bs','ie','pl'].forEach(id=>{
+   const doc=ctx.docById[id];if(!doc)return;
+   const ws=wb.getWorksheet(doc.sheet);if(!ws)return;
+   doc.blocks.forEach(bm=>{
+    const yMap=colYearsMap(bm,false);
+    bm.rows.forEach(rm=>{
+     if(rm.k==='h'||rm.k==='s')return;
+     for(let c=bm.baseCol;c<bm.baseCol+rm.valCount;c++){
+      const v=getLiveNum(ws,rm.row,c);
+      if(v!==null&&Math.abs(v)>=0.05)pool.push({id,sheet:doc.sheet,row:rm.row,col:c,yr:yMap[c]||null,val:v,label:rm.label});
+     }
+    });
+   });
+  });
+  ['eq','sopc','cf'].forEach(id=>{
+   const doc=ctx.docById[id];if(!doc)return;
+   const ws=wb.getWorksheet(doc.sheet);if(!ws)return;
+   doc.blocks.forEach(bm=>{
+    const yMap=colYearsMap(bm,false);
+    bm.rows.forEach(rm=>{
+     if(rm.k!=='r')return;
+     const isBeg=/beginning of the year/i.test(rm.label);
+     for(let c=bm.baseCol;c<bm.baseCol+rm.valCount;c++){
+      if(!isPlainNum(ws.getCell(rm.row,c)))continue;
+      const orig=ws.getCell(rm.row,c).value;
+      if(Math.abs(orig)<0.05)continue;
+      const yr=yMap[c]||null,wantYr=(isBeg&&yr==='2026')?'2025':yr;
+      const hits=pool.filter(p=>(!wantYr||!p.yr||p.yr===wantYr)&&Math.abs(p.val-orig)<=0.005&&fbLabelScore(rm.label,p.label)>=0.8);
+      if(hits.length===1)trySetFormula(ws,rm.row,c,lwSh(hits[0].sheet)+'!'+lwCol(hits[0].col)+hits[0].row);
+     }
+    });
+   });
+  });
+ }
+ // ---- Rule 2.d: Notes & Sub schedules -> input tabs (Full workbook only)
+ function linkToInputs(){
+  if(!ctx.isFull)return;
+  const idx=[];
+  const addTabIdx=(tm,rows,cols,types,exTitle)=>{
+   const ws=wb.getWorksheet(tm.name);if(!ws)return;
+   const isLakhs=/lakhs/i.test(tm.unit);
+   const tabKw=lwKeywords(tm.name+' '+tm.title+' '+tm.what+' '+exTitle,true);
+   rows.forEach(rm=>{
+    for(let c=1;c<=cols.length;c++){
+     if(types[c-1]==='rate'||(types[c-1]==='int'&&/sub-schedule row|s\.no|days/i.test(String(cols[c-1]||''))))continue;
+     const v=getLiveNum(ws,rm.row,c);if(v===null)continue;
+     const colHdr=String(cols[c-1]||'');
+     const cKw=new Set([...tabKw,...lwKeywords(colHdr,true)]);
+     const rKw=lwKeywords(rm.label+' '+colHdr,true);
+     idx.push({tab:tm.name,row:rm.row,col:c,val:v,isLakhs,isTot:!!rm.tot,rowLab:rm.label,colHdr,cKw,rKw});
+    }
+   });
+  };
+  ctx.tableTabs.filter(t=>!t.isSub).forEach(tm=>{
+   addTabIdx(tm,tm.rows,tm.cols,tm.types,'');
+   tm.extras.forEach(ex=>addTabIdx(tm,ex.rows,ex.cols,ex.types,ex.title));
+  });
+  const tryLinkCell=(srcWs,srcRow,srcCol,srcLab,srcColHdr,srcSec,srcIsRupees)=>{
+   if(!isPlainNum(srcWs.getCell(srcRow,srcCol)))return;
+   const orig=srcWs.getCell(srcRow,srcCol).value;
+   const origLakhs=srcIsRupees?Math.abs(orig)/100000:Math.abs(orig);
+   if(origLakhs<1.00)return;
+   const lineKw=lwKeywords(srcSec+' '+srcLab+' '+srcColHdr,true);
+   if(!lineKw.size)return;
+   const matches=[];
+   idx.forEach(inp=>{
+    if(!kwShare(lineKw,inp.cKw))return;
+    if(!inp.isTot&&!kwShare(lineKw,inp.rKw))return;
+    let diff,expr;
+    if(!srcIsRupees){
+     const ref=lwSh(inp.tab)+'!'+lwCol(inp.col)+inp.row,r2=x=>Math.sign(x)*Math.round(Math.abs(x)*100+1e-9)/100;
+     if(inp.isLakhs){if(Math.abs(inp.val-orig)<=1e-9){diff=0;expr=ref}else if(Math.abs(r2(inp.val)-orig)<=1e-9){diff=0;expr='ROUND('+ref+',2)'}else diff=1}
+     else{if(Math.abs(r2(inp.val/100000)-orig)<=1e-9){diff=0;expr='ROUND('+ref+'/100000,2)'}else diff=1}
+    }else{
+     if(!inp.isLakhs){diff=Math.abs(inp.val-orig);expr=lwSh(inp.tab)+'!'+lwCol(inp.col)+inp.row}
+     else{diff=Math.abs(inp.val*100000-orig);expr=lwSh(inp.tab)+'!'+lwCol(inp.col)+inp.row+'*100000'}
+    }
+    if(diff<=0.005)matches.push({inp,expr});
+   });
+   if(matches.length===1){
+    trySetFormula(srcWs,srcRow,srcCol,matches[0].expr);
+   }else if(matches.length>1){
+    counters.skippedAmbiguous++;
+    ctx.ambiguous.push({sheet:srcWs.name,addr:lwCol(srcCol)+srcRow,label:srcLab,val:orig,matches:matches.slice(0,6).map(m=>m.inp.tab+'!'+lwCol(m.inp.col)+m.inp.row)});
+   }
+  };
+  ctx.noteGroups.forEach(ng=>{
+   const ws=wb.getWorksheet(ng.tab);if(!ws)return;
+   ng.notes.forEach(note=>{
+    note.blocks.forEach(nb=>{
+     let sec='';
+     nb.rows.forEach(rm=>{
+      if(rm.k==='h'||rm.k==='s'){sec=rm.label;return}
+      if(rm.k!=='r')return;
+      for(let c=nb.baseCol;c<nb.baseCol+rm.valCount;c++){
+       const colHdr=String(nb.cols[c-1]||'');
+       if(/\bunits\b/i.test(colHdr)&&!/lacs|lakhs/i.test(colHdr))continue;
+       tryLinkCell(ws,rm.row,c,rm.label,colHdr,note.title+' '+nb.title+' '+sec,false);
+      }
+     });
+    });
+   });
+  });
+  const sub=ctx.tableByName['Sub schedules'];
+  if(sub){
+   const ws=wb.getWorksheet(sub.name);
+   if(ws){
+    const subIsRs=ctx.kind!=='L';
+    sub.rows.forEach(rm=>{
+     const perW=String(ws.getCell(rm.row,3).value||'');
+     tryLinkCell(ws,rm.row,2,rm.label,'TB trial balance','Trial balance '+rm.label,subIsRs);
+     tryLinkCell(ws,rm.row,4,rm.label,'Working',perW+' '+rm.label,subIsRs);
+    });
+    sub.extras.forEach(ex=>{
+     if(/tax computation/i.test(ex.title))return;
+     const isLed=/trial balance ledgers|mapping master/i.test(ex.title);
+     ex.rows.forEach(rm=>{
+      ex.types.forEach((tp,ci)=>{
+       if(tp!=='amt')return;
+       const c=ci+1,ctxStr=isLed?('Trial balance '+ex.title+' '+String(ws.getCell(rm.row,2).value||'')+' '+String(ws.getCell(rm.row,3).value||'')):ex.title;
+       tryLinkCell(ws,rm.row,c,rm.label,String(ex.cols[ci]||''),ctxStr,subIsRs&&!/lakhs/i.test(ex.title));
+      });
+     });
+    });
+   }
+  }
+ }
+ // ---- Execute pipeline in topological order
+ if(ctx.isFull){
+  ctx.tableTabs.filter(t=>!t.isSub).forEach(applyInputTabRules);
+  const sub=ctx.tableByName['Sub schedules'];if(sub)applySubRules(sub);
+ }
+ ctx.noteGroups.forEach(ng=>{
+  const ws=wb.getWorksheet(ng.tab);if(!ws)return;
+  ng.notes.forEach(n=>{
+   n.blocks.forEach(bm=>applyBlockTotals(ws,bm,'horiz'));
+   n.blocks.forEach(bm=>applyBlockTotals(ws,bm,'tot'));
+  });
+ });
+ if(ctx.isFull){
+  linkToInputs();
+  // Re-run note totals & Sub schedules Difference in case 2.d linked new cells
+  ctx.noteGroups.forEach(ng=>{
+   const ws=wb.getWorksheet(ng.tab);if(!ws)return;
+   ng.notes.forEach(n=>n.blocks.forEach(bm=>applyBlockTotals(ws,bm,'tot')));
+  });
+  const sub=ctx.tableByName['Sub schedules'];if(sub)applySubRules(sub);
+ }
+ ['ie','pl','bs','eq','sopc','cf'].forEach(id=>{
+  const doc=ctx.docById[id];if(!doc)return;
+  const ws=wb.getWorksheet(doc.sheet);if(!ws)return;
+  doc.blocks.forEach(bm=>applyBlockTotals(ws,bm,'horiz'));
+  linkDocToNotes(doc);
+  if(id==='eq'||id==='sopc'||id==='cf')linkCrossStatements();
+  doc.blocks.forEach(bm=>applyBlockTotals(ws,bm,'tot'));
+ });
+ // ---- Rule 3: Hyperlinks
+ const lwSetLink=(cell,text,targetTab,targetAddr,fontPatch)=>{
+  cell.value={text:String(text),hyperlink:'#'+lwSh(targetTab)+'!'+targetAddr};
+  cell.font=Object.assign({},cell.font||{},fontPatch||{},{color:{argb:'FF0563C1'},underline:true});
+  counters.hyperlinks++;
+ };
+ if(ctx.tocTab){
+  const tocWs=wb.getWorksheet(ctx.tocTab);
+  if(tocWs)ctx.tocRows.forEach(tr=>{
+   if(tr.status==='Loaded'){const c=tocWs.getCell(tr.row,1);if(c.value)lwSetLink(c,c.value,tr.name,'A1')}
+  });
+ }
+ if(ctx.isFull){
+  ctx.tableTabs.forEach(tm=>{
+   const ws=wb.getWorksheet(tm.name);
+   if(ws&&tm.linkRow)lwSetLink(ws.getCell(tm.linkRow,1),'<- Contents',ctx.tocTab||'Contents','A1',{size:10});
+  });
+ }
+ const firstFeed={};
+ ctx.docs.forEach(doc=>{
+  const ws=wb.getWorksheet(doc.sheet);if(!ws)return;
+  doc.blocks.forEach(bm=>{
+   if(!bm.nc)return;
+   bm.rows.forEach(rm=>{
+    if(!rm.n)return;
+    const [nk,dispNo]=rm.n;
+    if(!firstFeed[doc.id+'|'+nk])firstFeed[doc.id+'|'+nk]={tab:doc.sheet,row:rm.row};
+    const note=ctx.noteByKey[nk]||(ctx.noteByNo[String(dispNo).replace(/[A-Za-z()]/g,'')]||[])[0];
+    if(note){const c=ws.getCell(rm.row,2);if(c.value!=null&&c.value!=='')lwSetLink(c,c.value,note.tab,'A'+note.titleRow)}
+   });
+  });
+ });
+ ctx.noteGroups.forEach(ng=>{
+  const ws=wb.getWorksheet(ng.tab);if(!ws)return;
+  ng.notes.forEach(note=>{
+   if(!note.feeds||!note.feeds.length)return;
+   const stId=note.feeds[0][1],tgt=firstFeed[stId+'|'+note.key]||(ctx.docById[stId]?{tab:ctx.docById[stId].sheet,row:1}:null);
+   if(tgt)lwSetLink(ws.getCell(note.titleRow+1,1),'<- back to statement',tgt.tab,'A'+tgt.row,{size:10,italic:true});
+  });
+ });
+ // ---- Rule 4: Plain-value fill, cell comments & legends (Statements, Notes, Sub schedules)
+ const markTargets=[];
+ ctx.docs.forEach(d=>markTargets.push({ws:wb.getWorksheet(d.sheet),legendRow:d.legendRow,nc:d.nc}));
+ ctx.noteGroups.forEach(g=>markTargets.push({ws:wb.getWorksheet(g.tab),legendRow:g.legendRow,nc:g.nc}));
+ if(ctx.tableByName['Sub schedules']){const s=ctx.tableByName['Sub schedules'];markTargets.push({ws:wb.getWorksheet(s.name),legendRow:s.legendRow,nc:s.cols.length})}
+ const GRAY_FILL={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};
+ markTargets.forEach(mt=>{
+  if(!mt.ws)return;
+  const plainCells=[];
+  mt.ws.eachRow({includeEmpty:false},row=>{
+   row.eachCell({includeEmpty:false},cell=>{
+    if(isPlainNum(cell)&&Math.abs(cell.value)>=0.005)plainCells.push(cell);
+   });
+  });
+  plainCells.forEach(c=>{c.fill=GRAY_FILL});
+  counters.plainMarked+=plainCells.length;
+  const omit=plainCells.length>400;
+  if(!omit)plainCells.forEach(c=>{c.note='Value from the prototype: no formula could be derived for this figure.'});
+  if(mt.legendRow){
+   const lc=mt.ws.getCell(mt.legendRow,1);
+   lc.value='Grey cells are plain values (no formula). Other figures are live formulas; click a cell to see it in the formula bar.'+(omit?' (Hover comments omitted on this tab to keep file size reasonable.)':'');
+   lc.font={italic:true,size:9,color:{argb:'FF667085'}};
+   lc.alignment={wrapText:true,vertical:'middle'};
+   const mc=Math.max(4,mt.nc||4);
+   try{mt.ws.mergeCells(mt.legendRow,1,mt.legendRow,mc)}catch(_){}
+   mt.ws.getRow(mt.legendRow).height=omit?28:20;
+  }
+ });
+ return counters;
 }
 function loadComp(){if(!canEdit())return;S.compLoaded=true;log('Comparatives loaded','Signed FY 2024-25 figures (31-Mar-2025 balance sheet, FY 2024-25 income and expenditure, equity, cash flow and the notes\' prior-year columns) loaded from the signed financials; FY26 figures stay derived');render()}
 // ---- Excel import (ExcelJS) shared by Trade payables and Portfolio valuation
@@ -1890,7 +2589,7 @@ function render(){if(VIEW==='project')return renderProject();document.body.class
  document.getElementById('app').innerHTML=`<div class="topfix"><header>${hdrL()}<span class="pill">${S.setup.approved?(S.kind==='L'?'FY 2025-26 · annual close':'FY 2025-26 · Q4 close'):'No close open yet'}</span>${S.role==='Admin'?'':`${S.sentBack&&!S.submitted&&!S.approved?'<span class="pill bad">Sent back</span>':`<span class="pill ${st==='Locked'||st==='Approved'?'ok':''}">${st}</span>`}<span class="pill">Package v${S.ver}</span>`}<span style="flex:1"></span>
  <button class="s bell" onclick="go('inbox')" title="Notifications" aria-label="Notifications"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>${unread?` <span class="pill bad">${unread}</span>`:''}</button>${expH}
  <span class="demo-ctl"><span class="demo-tag">Demo</span><label>Acting as <select onchange="setRole(this.value)">${Object.keys(USERS).map(r=>`<option value="${r}" ${r===S.role?'selected':''}>${USERS[r]} (${r==='Admin'?'Set-up':r})</option>`).join('')}</select></label></span></header><div id="fbar" class="fbar"></div></div>
- <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.</span><details class="about-proto"><summary>About this prototype</summary><p>Prototype helper mode (opened with ?helpers): the project is already set up and approved, and you start as the Preparer on the Trial balance — no set-up admin step needed (switch “Acting as” to see other roles). Calculations are live; mutual funds use the real FY 2025-26 Fund II statements; other data is sample (PRD figures where given). Amber “Proposed” items are not yet cleared. Nothing is saved; reload to start again. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. v10 adds the VA LLP entity (project screen, entity switcher, 18 import pages in the workbook's own format, LLP statements and notes 1-34); v9 added the client feedback on v8: statements and notes 1–19 in the signed format with the signed note numbers, links between statements and notes, signed FY 2024-25 comparatives, .xlsx import for Trade payables and Portfolio valuation, and an Excel / print export in the signed layout.</p></details></div></div>
+ <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.</span><details class="about-proto"><summary>About this prototype</summary><p>Prototype helper mode (opened with ?helpers): the project is already set up and approved, and you start as the Preparer on the Trial balance — no set-up admin step needed (switch “Acting as” to see other roles). Calculations are live; mutual funds use the real FY 2025-26 Fund II statements; other data is sample (PRD figures where given). Amber “Proposed” items are not yet cleared. Nothing is saved; reload to start again. v13 adds live Excel formulas and hyperlinks to the Excel downloads. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. v10 adds the VA LLP entity (project screen, entity switcher, 18 import pages in the workbook's own format, LLP statements and notes 1-34); v9 added the client feedback on v8: statements and notes 1–19 in the signed format with the signed note numbers, links between statements and notes, signed FY 2024-25 comparatives, .xlsx import for Trade payables and Portfolio valuation, and an Excel / print export in the signed layout.</p></details></div></div>
  <div class="wrap"><nav>${NAVX().filter(n=>S.role!=='Admin'||['g','setup','audit'].includes(n[0])).filter((n,i,a)=>n[0]!=='g'||(a[i+1]&&a[i+1][0]!=='g')).map(n=>n[0]==='g'?`<div class="g">${n[1]}</div>`:`<a class="${S.page===n[0]?'on':''}" onclick="go('${n[0]}')"><span>${n[1]}</span><span>${badge(n[0])}${tick(n)}</span></a>`).join('')}</nav>
  <main>${msg?`<div class="msg toast">${esc(msg)}</div>`:''}${body}</main></div>${ASK?`<div class="modal"><div><p>${esc(ASK.msg)}</p><div class="row"><button onclick="doAsk()">Yes</button><button class="s" onclick="ASK=null;render()">Cancel</button></div></div></div>`:''}${S.menu?ctxMenu():''}<div id="fmodal"></div>`;
  document.querySelectorAll('a[onclick]:not([href])').forEach(a=>{a.tabIndex=0;a.setAttribute('role','button')});
@@ -2397,7 +3096,7 @@ function renderProject(){expOpen=false;const role=ENT.F2.role,T=ENT.F2.setup;
   <div class="row" style="margin:8px 0 0"><span class="pill ${stCls}">Stage: ${st}</span><span class="pill ${suCls}">Set-up: ${T.approved?'Approved':(T.status==='Draft'?'Not approved':T.status)}</span>${s.locked?'<span class="pill ok">Locked</span>':''}${s.sentBack&&!s.submitted&&!s.approved?'<span class="pill bad">Sent back</span>':''}${oc?`<span class="pill warn">${oc} open comment(s)</span>`:''}${un?`<span class="pill bad">${un} unread</span>`:''}</div>
   <p style="margin:10px 0 0;font-weight:600;color:var(--acc);font-size:14px">Open ${esc(e[2])} →</p></a>`};
  document.getElementById('app').innerHTML=`<header><h1>RPSG Finance · ${esc(T.project)}</h1><span class="pill">FY 2025-26</span><span style="flex:1"></span><span class="demo-ctl"><span class="demo-tag">Demo</span><label>Acting as <select onchange="setRoleAll(this.value)">${Object.keys(USERS).map(r=>`<option value="${r}" ${r===role?'selected':''}>${USERS[r]} (${r==='Admin'?'Set-up':r})</option>`).join('')}</select></label></span></header>
- <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.${BOOT==='ready'?'':' <b>Loading the VA LLP workbook data…</b>'}</span><details class="about-proto"><summary>About this prototype</summary><p>v12 · project screen. The project has two entities, each with its own close, trial balance, inputs, comments, audit trail and lock: the Investment Manager VA LLP (annual IND AS close, 18 workbook sheets importable in their own format) and Fund II (as in v9). v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. Nothing is saved; reload to start again.</p></details></div></div>
+ <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.${BOOT==='ready'?'':' <b>Loading the VA LLP workbook data…</b>'}</span><details class="about-proto"><summary>About this prototype</summary><p>v13 · project screen. The project has two entities, each with its own close, trial balance, inputs, comments, audit trail and lock: the Investment Manager VA LLP (annual IND AS close, 18 workbook sheets importable in their own format) and Fund II (as in v9). v13 adds live Excel formulas and hyperlinks to the Excel downloads. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. Nothing is saved; reload to start again.</p></details></div></div>
  <main style="max-width:980px;margin:0 auto;padding:16px"><h2>Project: ${esc(T.project)}</h2><p class="sub">Choose an entity to open its close. Use “← Project” or the Entity switch in the header to come back.</p>${BOOT!=='ready'&&BOOT!=='loading'?`<div class="msg">${esc(BOOT)}</div>`:''}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">${ENTS.map(card).join('')}</div></main>`;
  document.querySelectorAll('a[onclick]:not([href])').forEach(a=>{a.tabIndex=0;a.setAttribute('role','button')})}
 function tabExportL(){return tabExportF()}
@@ -2793,5 +3492,7 @@ mkL();ENT.L=S;init();ENT.F2=S;ENT.L.setup=ENT.F2.setup;ENT.L.role=ENT.F2.role;se
 if(typeof document!=='undefined'&&document.getElementById('app'))render();
 bootL();
 </script>
+<script>/* sticky left nav: keep it just below the sticky header + formula bar, whatever their height */
+(function(){const set=()=>{const t=document.querySelector('.topfix');document.documentElement.style.setProperty('--tf',(t?t.offsetHeight:0)+'px')};new MutationObserver(set).observe(document.getElementById('app'),{childList:true,subtree:true,characterData:true});window.addEventListener('resize',set);set()})();</script>
 </body>
 </html>
