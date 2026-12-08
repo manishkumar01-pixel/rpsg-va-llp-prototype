@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RPSG Finance — close prototype v13 (VA LLP + Fund II)</title>
+<title>RPSG Finance — close prototype v14 (VA LLP + Fund II)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#1d2330;--mute:#667085;--line:#e3e6eb;--acc:#2f5bd3;--accbg:#eaf0ff;--ok:#16794a;--okbg:#e6f5ee;--warn:#9a6200;--warnbg:#fff4dd;--bad:#b42318;--badbg:#fdecea;--inbg:#f2f6ff}
@@ -1975,19 +1975,47 @@ function linkWorkbook(wb,ctx){
  // ---- Rule 2.d: Notes & Sub schedules -> input tabs (Full workbook only)
  function linkToInputs(){
   if(!ctx.isFull)return;
+  const PREV_YR_RE=/\b2025\b(?!\s*[-–]\s*26)|previous year|prior|\bFY\s?25\b(?!\s*[-–]\s*26)|FY\s?2024[-–]25/i;
+  const INPUT_ALLOW=[
+   {tab:/^PPE 31\.03\.2026$/i,re:/depreciation|property|plant|equipment|\bPPE\b/i},
+   {tab:/^Prepaid exp 31\.03$/i,re:/prepaid/i},
+   {tab:/^(Prov 31\.03|Trade pay 31\.03)$/i,re:/provision|payable|accrued/i},
+   {tab:/^(Opps Fund I- mgmt fees|Fund II mgmt fees)$/i,re:/management fee/i},
+   {tab:/^Referral Fees? 25-26$/i,re:/referral/i},
+   {tab:/^Payroll register \(3\)$/i,re:/salary|payroll|employee|bonus|gratuity|leave/i},
+   {tab:/^Breakup of /i,re:/placement/i},
+   {tab:/^(Lease 1 schedule-New|ROU - SD|Lease 2 schedule|Lease Entry Mar 26)$/i,re:/lease|right of use|\bROU\b/i},
+   {tab:/^Exp-summary$/i,re:/expenses|ledger/i,totOnly:true},
+   {tab:/^Unit Capital 31\.03$/i,re:/unit capital|\bunits\b/i,no:/\binvestment|\bcost\b|non-current investments/i},
+   {tab:/^Portfolio Valuation \(2\)$/i,re:/investment|fair value/i},
+   {tab:/^MF 31\.03$/i,re:/mutual fund|current investments/i,mfCloseOnly:true}
+  ];
+  const inpAllowed=(inp,semText)=>{
+   const rule=INPUT_ALLOW.find(r=>r.tab.test(inp.specName));
+   if(!rule)return false;
+   if(!rule.re.test(semText))return false;
+   if(rule.no&&rule.no.test(semText))return false;
+   if(rule.totOnly&&!inp.isTot)return false;
+   if(rule.mfCloseOnly&&!inp.isMfClose)return false;
+   return true;
+  };
   const idx=[];
   const addTabIdx=(tm,rows,cols,types,exTitle)=>{
+   if(/^Exp listing/i.test(tm.specName))return;
+   if(tm.specName==='MF 31.03'&&exTitle!=='Summary')return;
    const ws=wb.getWorksheet(tm.name);if(!ws)return;
    const isLakhs=/lakhs/i.test(tm.unit);
    const tabKw=lwKeywords(tm.name+' '+tm.title+' '+tm.what+' '+exTitle,true);
    rows.forEach(rm=>{
+    const isMfClose=tm.specName==='MF 31.03'&&exTitle==='Summary'&&(!!rm.tot||/market value|closing|balance|total/i.test(rm.label));
+    if(tm.specName==='MF 31.03'&&!isMfClose)return;
     for(let c=1;c<=cols.length;c++){
      if(types[c-1]==='rate'||(types[c-1]==='int'&&/sub-schedule row|s\.no|days/i.test(String(cols[c-1]||''))))continue;
      const v=getLiveNum(ws,rm.row,c);if(v===null)continue;
      const colHdr=String(cols[c-1]||'');
      const cKw=new Set([...tabKw,...lwKeywords(colHdr,true)]);
      const rKw=lwKeywords(rm.label+' '+colHdr,true);
-     idx.push({tab:tm.name,row:rm.row,col:c,val:v,isLakhs,isTot:!!rm.tot,rowLab:rm.label,colHdr,cKw,rKw});
+     idx.push({tab:tm.name,specName:tm.specName,row:rm.row,col:c,val:v,isLakhs,isTot:!!rm.tot||isMfClose,isMfClose,rowLab:rm.label,colHdr,cKw,rKw});
     }
    });
   };
@@ -1997,13 +2025,16 @@ function linkWorkbook(wb,ctx){
   });
   const tryLinkCell=(srcWs,srcRow,srcCol,srcLab,srcColHdr,srcSec,srcIsRupees)=>{
    if(!isPlainNum(srcWs.getCell(srcRow,srcCol)))return;
+   if(PREV_YR_RE.test(srcColHdr)||PREV_YR_RE.test(srcSec))return;
    const orig=srcWs.getCell(srcRow,srcCol).value;
    const origLakhs=srcIsRupees?Math.abs(orig)/100000:Math.abs(orig);
    if(origLakhs<1.00)return;
+   const semText=srcLab+' '+srcSec;
    const lineKw=lwKeywords(srcSec+' '+srcLab+' '+srcColHdr,true);
    if(!lineKw.size)return;
    const matches=[];
    idx.forEach(inp=>{
+    if(!inpAllowed(inp,semText))return;
     if(!kwShare(lineKw,inp.cKw))return;
     if(!inp.isTot&&!kwShare(lineKw,inp.rKw))return;
     let diff,expr;
@@ -2028,11 +2059,14 @@ function linkWorkbook(wb,ctx){
    const ws=wb.getWorksheet(ng.tab);if(!ws)return;
    ng.notes.forEach(note=>{
     note.blocks.forEach(nb=>{
+     const ny=colYearsMap(nb,true);
+     const yrCols=Object.keys(ny).filter(k=>ny[k]==='2026'||ny[k]==='2025').map(Number).sort((a,b)=>a-b);
      let sec='';
      nb.rows.forEach(rm=>{
       if(rm.k==='h'||rm.k==='s'){sec=rm.label;return}
       if(rm.k!=='r')return;
       for(let c=nb.baseCol;c<nb.baseCol+rm.valCount;c++){
+       if(ny[c]==='2025'||(yrCols.length===2&&c===yrCols[1]))continue;
        const colHdr=String(nb.cols[c-1]||'');
        if(/\bunits\b/i.test(colHdr)&&!/lacs|lakhs/i.test(colHdr))continue;
        tryLinkCell(ws,rm.row,c,rm.label,colHdr,note.title+' '+nb.title+' '+sec,false);
@@ -2048,17 +2082,25 @@ function linkWorkbook(wb,ctx){
     const subIsRs=ctx.kind!=='L';
     sub.rows.forEach(rm=>{
      const perW=String(ws.getCell(rm.row,3).value||'');
-     tryLinkCell(ws,rm.row,2,rm.label,'TB trial balance','Trial balance '+rm.label,subIsRs);
+     // Keep TB (col 2) plain; only Working (col 4) may link to input tabs
      tryLinkCell(ws,rm.row,4,rm.label,'Working',perW+' '+rm.label,subIsRs);
+     const tbCell=ws.getCell(rm.row,2),wkCell=ws.getCell(rm.row,4);
+     const tbF=tbCell&&tbCell.value&&typeof tbCell.value==='object'&&'formula'in tbCell.value?tbCell.value.formula:null;
+     const wkF=wkCell&&wkCell.value&&typeof wkCell.value==='object'&&'formula'in wkCell.value?wkCell.value.formula:null;
+     if(tbF!==null&&(wkF===null||tbF===wkF)){
+      tbCell.value=tbCell.value.result;
+      delete evalCache[ws.name+'!B'+rm.row];
+      counters.formulas=Math.max(0,counters.formulas-1);
+     }
     });
     sub.extras.forEach(ex=>{
-     if(/tax computation/i.test(ex.title))return;
-     const isLed=/trial balance ledgers|mapping master/i.test(ex.title);
+     if(/tax computation|trial balance ledgers|mapping master/i.test(ex.title))return;
      ex.rows.forEach(rm=>{
       ex.types.forEach((tp,ci)=>{
        if(tp!=='amt')return;
-       const c=ci+1,ctxStr=isLed?('Trial balance '+ex.title+' '+String(ws.getCell(rm.row,2).value||'')+' '+String(ws.getCell(rm.row,3).value||'')):ex.title;
-       tryLinkCell(ws,rm.row,c,rm.label,String(ex.cols[ci]||''),ctxStr,subIsRs&&!/lakhs/i.test(ex.title));
+       const c=ci+1;
+       if(/\bTB\b|trial balance/i.test(String(ex.cols[ci]||'')))return;
+       tryLinkCell(ws,rm.row,c,rm.label,String(ex.cols[ci]||''),ex.title,subIsRs&&!/lakhs/i.test(ex.title));
       });
      });
     });
@@ -3096,7 +3138,7 @@ function renderProject(){expOpen=false;const role=ENT.F2.role,T=ENT.F2.setup;
   <div class="row" style="margin:8px 0 0"><span class="pill ${stCls}">Stage: ${st}</span><span class="pill ${suCls}">Set-up: ${T.approved?'Approved':(T.status==='Draft'?'Not approved':T.status)}</span>${s.locked?'<span class="pill ok">Locked</span>':''}${s.sentBack&&!s.submitted&&!s.approved?'<span class="pill bad">Sent back</span>':''}${oc?`<span class="pill warn">${oc} open comment(s)</span>`:''}${un?`<span class="pill bad">${un} unread</span>`:''}</div>
   <p style="margin:10px 0 0;font-weight:600;color:var(--acc);font-size:14px">Open ${esc(e[2])} →</p></a>`};
  document.getElementById('app').innerHTML=`<header><h1>RPSG Finance · ${esc(T.project)}</h1><span class="pill">FY 2025-26</span><span style="flex:1"></span><span class="demo-ctl"><span class="demo-tag">Demo</span><label>Acting as <select onchange="setRoleAll(this.value)">${Object.keys(USERS).map(r=>`<option value="${r}" ${r===role?'selected':''}>${USERS[r]} (${r==='Admin'?'Set-up':r})</option>`).join('')}</select></label></span></header>
- <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.${BOOT==='ready'?'':' <b>Loading the VA LLP workbook data…</b>'}</span><details class="about-proto"><summary>About this prototype</summary><p>v13 · project screen. The project has two entities, each with its own close, trial balance, inputs, comments, audit trail and lock: the Investment Manager VA LLP (annual IND AS close, 18 workbook sheets importable in their own format) and Fund II (as in v9). v13 adds live Excel formulas and hyperlinks to the Excel downloads. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. Nothing is saved; reload to start again.</p></details></div></div>
+ <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.${BOOT==='ready'?'':' <b>Loading the VA LLP workbook data…</b>'}</span><details class="about-proto"><summary>About this prototype</summary><p>v14 · project screen. The project has two entities, each with its own close, trial balance, inputs, comments, audit trail and lock: the Investment Manager VA LLP (annual IND AS close, 18 workbook sheets importable in their own format) and Fund II (as in v9). v13 adds live Excel formulas and hyperlinks to the Excel downloads. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. Nothing is saved; reload to start again.</p></details></div></div>
  <main style="max-width:980px;margin:0 auto;padding:16px"><h2>Project: ${esc(T.project)}</h2><p class="sub">Choose an entity to open its close. Use “← Project” or the Entity switch in the header to come back.</p>${BOOT!=='ready'&&BOOT!=='loading'?`<div class="msg">${esc(BOOT)}</div>`:''}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">${ENTS.map(card).join('')}</div></main>`;
  document.querySelectorAll('a[onclick]:not([href])').forEach(a=>{a.tabIndex=0;a.setAttribute('role','button')})}
 function tabExportL(){return tabExportF()}
