@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RPSG Finance — close prototype v13 (VA LLP + Fund II)</title>
+<title>RPSG Finance — close prototype v15 (VA LLP + Fund II)</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#1d2330;--mute:#667085;--line:#e3e6eb;--acc:#2f5bd3;--accbg:#eaf0ff;--ok:#16794a;--okbg:#e6f5ee;--warn:#9a6200;--warnbg:#fff4dd;--bad:#b42318;--badbg:#fdecea;--inbg:#f2f6ff}
@@ -1191,7 +1191,7 @@ function xlsxBook(wb,ctx){if(typeof ExcelJS==='undefined')return null;const x=fs
   const sm=xlSheet(wb,g[0],'Notes forming part of the financial information for the year ended March 31, 2026',body,ctx,'note');if(g[0]==='Notes 15-19'||g[0]==='Notes 26-34')xlSig(sm.ws,6)});
  return wb}
 function fsXlsx(){if(S.role==='Admin'||S.tb.accepted<0)return;const draft=!S.locked,ctx=xlNewCtx(false),wb=xlsxBook(null,ctx);if(!wb){S.msg='The Excel library (ExcelJS, from cdnjs) could not be loaded — check the internet connection and reload.';return render()}
- const lr=linkWorkbook(wb,ctx),sumStr=wb.worksheets.length+' tabs · '+lr.formulas+' formulas · '+lr.hyperlinks+' links · '+lr.plainMarked+' plain values';
+ const lr=linkWorkbook(wb,ctx),sumStr=wb.worksheets.length+' tabs · '+lr.formulas+' formulas · '+lr.hyperlinks+' links · '+lr.plainMarked+' plain values · '+lr.carried+' carried inputs · hub '+lr.hubRows+' rows ('+lr.hubDerived+' derived, '+lr.hubLinked+' note lines linked)';
  wb.xlsx.writeBuffer().then(buf=>{download(FILE+'_v'+S.ver+(draft?'_NOT-FINAL':'')+'_FS-pack.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');log('FS pack downloaded (Excel)','Package v'+S.ver+' · signed layout · '+sumStr+(draft?' · not final':''));S.msg='Financial statements pack downloaded (Excel) · '+sumStr;render()}).catch(()=>{S.msg='Could not build the Excel file.';render()})}
 function xlSafeName(wb,raw){
  const base=String(raw||'Sheet').replace(/[\[\]:*?\/\\]/g,' ').trim().slice(0,31)||'Sheet';
@@ -1457,6 +1457,7 @@ function fsFull(){
  xlsxBook(wb,ctx);
  const fsTabs=wb.worksheets.slice(1).map(ws=>({name:ws.name,what:ws.getCell(2,1).value||ws.name,src:'Derived by the app',rows:ws.rowCount,status:'Loaded'}));
  const inSpecs=S.kind==='L'?fsFullTabsL():fsFullTabsF();
+ {const hb=hubBlock(wb,ctx),sp=inSpecs.find(s=>s.name==='Sub schedules'&&s.loaded);if(hb&&sp)sp.extras=(sp.extras||[]).concat([hb]);else ctx.hub=[]}
  const inRows=inSpecs.map(sp=>{
   if(!sp.loaded)return {name:sp.name,what:sp.what,src:sp.src||'—',rows:0,status:'Not loaded'};
   const res=xlTableSheet(wb,sp,ctx);
@@ -1484,12 +1485,53 @@ function fsFull(){
  });
  toc.views=[{state:'frozen',ySplit:tocHdr}];
  [34,42,38,12,14].forEach((w,i)=>{toc.getColumn(i+1).width=w});
- const lr=linkWorkbook(wb,ctx),sumStr=wb.worksheets.length+' tabs · '+lr.formulas+' formulas · '+lr.hyperlinks+' links · '+lr.plainMarked+' plain values';
+ const lr=linkWorkbook(wb,ctx),sumStr=wb.worksheets.length+' tabs · '+lr.formulas+' formulas · '+lr.hyperlinks+' links · '+lr.plainMarked+' plain values · '+lr.carried+' carried inputs · hub '+lr.hubRows+' rows ('+lr.hubDerived+' derived, '+lr.hubLinked+' note lines linked)';
  wb.xlsx.writeBuffer().then(buf=>{download(FILE+'_v'+S.ver+(draft?'_NOT-FINAL':'')+'_Full-workbook.xlsx',buf,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');log('Full workbook downloaded (Excel)','Package v'+S.ver+' · '+sumStr+(draft?' · not final':''));S.msg='Full workbook downloaded (Excel) · '+sumStr;render()}).catch(()=>{S.msg='Could not build the Excel file.';render()});
 }
+const HUB_MAP={"LLP":[{"hub":"C10","hubLabel":"Total","hubFx":"=SUM(C7:C9)","hubVal":1264.6899999999998,"tab":"Notes 20-25","noteRow":"Investment management fees (Refer Note below and Note 29)","noteFx":"='Sub schedules'!C10","val":1264.69},{"hub":"C14","hubLabel":"Income on Sale of MF","hubFx":"=-'Trial Balance'!F58","hubVal":62.76,"tab":"Notes 20-25","noteRow":"Realised gain on sale of current investments","noteFx":"='Sub schedules'!C14","val":62.76},{"hub":"C15","hubLabel":"Unrealised Gain/Loss on MF","hubFx":"=-'Trial Balance'!F59","hubVal":-0.26,"tab":"Notes 20-25","noteRow":"Unrealised (loss)/gain on current investments","noteFx":"='Sub schedules'!C15","val":-0.26},{"hub":"C16","hubLabel":"Interest Income on Prepaid Security Deposit","hubFx":"=-'Trial Balance'!F99","hubVal":1.73,"tab":"Notes 20-25","noteRow":"Interest income on unwinding of security deposit","noteFx":"='Sub schedules'!C16","val":1.73},{"hub":"C46","hubLabel":"Total","hubFx":"=SUM(C28:C45)","hubVal":1018.8000000000001,"tab":"Notes 20-25","noteRow":"Salaries and wages","noteFx":"='Sub schedules'!C46","val":1018.8},{"hub":"C49","hubLabel":"Gratuity Expenses","hubFx":"='Trial Balance'!F114","hubVal":20.91,"tab":"Notes 20-25","noteRow":"Gratuity (Refer Note below)","noteFx":"='Sub schedules'!C49","val":20.91},{"hub":"C50","hubLabel":"Leave Encashment","hubFx":"='Trial Balance'!F88","hubVal":19.4,"tab":"Notes 20-25","noteRow":"Compensated absence (Refer Note below)","noteFx":"='Sub schedules'!C50","val":19.4},{"hub":"C58","hubLabel":"Total","hubFx":"=SUM(C56:C57)","hubVal":35.25,"tab":"Notes 20-25","noteRow":"Contribution to provident and other funds","noteFx":"='Sub schedules'!C58","val":35.25},{"hub":"C62","hubLabel":"Interest on Lease liabilities","hubFx":"='Trial Balance'!D98","hubVal":3.22,"tab":"Notes 20-25","noteRow":"Interest on lease liabilities","noteFx":"='Sub schedules'!C62","val":3.22},{"hub":"C63","hubLabel":"Discounting of Referral fees","hubFx":"='Trial Balance'!D39","hubVal":36.36,"tab":"Notes 20-25","noteRow":"Discounting of referral fees","noteFx":"='Sub schedules'!C63","val":36.36},{"hub":"C80","hubLabel":"Total","hubFx":"=SUM(C78:C79)","hubVal":54.02,"tab":"Notes 20-25","noteRow":"Depreciation on right of use assets","noteFx":"='Sub schedules'!C80","val":54.02},{"hub":"C86","hubLabel":"Total","hubFx":"=SUM(C83:C85)","hubVal":6.78,"tab":"Notes 20-25","noteRow":"Depreciation on property, plant and equipment","noteFx":"='Sub schedules'!C86","val":6.78},{"hub":"C90","hubLabel":"Rates and taxes","hubFx":"=SUM(C91:C95)","hubVal":5.71,"tab":"Notes 20-25","noteRow":"Rates and taxes","noteFx":"='Sub schedules'!C90","val":5.71},{"hub":"C96","hubLabel":"Travelling and conveyance","hubFx":"=SUM(C97:C100)","hubVal":0.71,"tab":"Notes 20-25","noteRow":"Travelling and conveyance","noteFx":"='Sub schedules'!C96","val":0.71},{"hub":"C101","hubLabel":"Legal and professional fees","hubFx":"=SUM(C102:C103)","hubVal":6.09,"tab":"Notes 20-25","noteRow":"Legal and professional fees","noteFx":"='Sub schedules'!C101","val":6.09},{"hub":"C104","hubLabel":"Auditor's remuneration","hubFx":"='Trial Balance'!F77","hubVal":9.76,"tab":"Notes 20-25","noteRow":"-Reimbursement of expenses","noteFx":"='Sub schedules'!C104-M69","val":0.26},{"hub":"C105","hubLabel":"Subscription charges","hubFx":"='Trial Balance'!F127","hubVal":0.39,"tab":"Notes 20-25","noteRow":"Subscription charges","noteFx":"='Sub schedules'!C105","val":0.39},{"hub":"C106","hubLabel":"Business development expenses","hubFx":"=+'Trial Balance'!F73","hubVal":0.4,"tab":"Notes 20-25","noteRow":"Business development expenses","noteFx":"='Sub schedules'!C106","val":0.4},{"hub":"C107","hubLabel":"Postage and telegram charges","hubFx":"='Trial Balance'!F37","hubVal":0.08,"tab":"Notes 20-25","noteRow":"Postage and telegram charges","noteFx":"='Sub schedules'!C107","val":0.08},{"hub":"C108","hubLabel":"Miscellaneous expenses","hubFx":"=SUM(C109:C135)","hubVal":17.869999999999994,"tab":"Notes 20-25","noteRow":"Miscellaneous expenses","noteFx":"='Sub schedules'!C108-M33","val":8.82},{"hub":"C208","hubLabel":"During the year","hubFx":"='Trial Balance'!D61+'Trial Balance'!D62","hubVal":54.02,"tab":"Notes 3-4","noteRow":"Depreciation for the year","noteFx":"='Sub schedules'!C208","val":54.02},{"hub":"C213","hubLabel":"Security Deposit- Asset","hubFx":"='Trial Balance'!D108","hubVal":25.6,"tab":"Notes 5-12","noteRow":"Security deposit- rent","noteFx":"='Sub schedules'!C213","val":25.6},{"hub":"C217","hubLabel":"TDS receivable","hubFx":"='Trial Balance'!D25","hubVal":2.68,"tab":"Notes 5-12","noteRow":"Tax deducted at source (TDS) [net of provision for tax of Rs","noteFx":"='Sub schedules'!C217","val":2.68},{"hub":"C221","hubLabel":"Cash & Cash equivalents","hubFx":"='Trial Balance'!D107","hubVal":1526.67,"tab":"Notes 5-12","noteRow":"105,184.98 units of Rs.1,451.41/- each (73,961.70 units of R","noteFx":"='Sub schedules'!C221","val":1526.67},{"hub":"C225","hubLabel":"Mgmt fees receivable","hubFx":"=ROUND(F228+F229,2)/10^5","hubVal":361.1807385,"tab":"Notes 5-12","noteRow":"Management fees receivable (Refer Note 27)","noteFx":"='Sub schedules'!C225","val":361.1807},{"hub":"F228","hubLabel":"Management fees from Fund II","hubFx":"=C228+D228-E228","hubVal":33560452.60273969,"tab":"Notes 26-34","noteRow":"Trade receivables","noteFx":"='Sub schedules'!F228/10^5","val":335.6045},{"hub":"F229","hubLabel":"Management fees from Opp Fund I","hubFx":"=C229+D229-E229","hubVal":2557621.242785708,"tab":"Notes 26-34","noteRow":"Trade receivables","noteFx":"='Sub schedules'!F229/10^5","val":25.5762},{"hub":"C234","hubLabel":"Bank ac","hubFx":"='Trial Balance'!D24","hubVal":2.5,"tab":"Notes 5-12","noteRow":"Balance with a bank in current account","noteFx":"='Sub schedules'!C234","val":2.5},{"hub":"C238","hubLabel":"Other receivables","hubFx":"=ROUND(SUM(F241:F243)/10^5,2)","hubVal":22.5,"tab":"Notes 5-12","noteRow":"Other receivables (Refer Note 27)","noteFx":"='Sub schedules'!C238","val":22.5},{"hub":"F241","hubLabel":"Opearting expenses from Fund II","hubFx":"=C241+D241-E241","hubVal":1698673.6846000003,"tab":"Notes 26-34","noteRow":"Recovery of expenses","noteFx":"='Sub schedules'!F241/10^5","val":16.9867},{"hub":"F242","hubLabel":"Operating Expenses from Fund I","hubFx":"=C242+D242-E242","hubVal":514091.6974,"tab":"Notes 26-34","noteRow":"Recovery of expenses","noteFx":"='Sub schedules'!F242/10^5","val":5.1409},{"hub":"F243","hubLabel":"Operating Expenses from Opp Fund","hubFx":"=C243+D243-E243","hubVal":37238.8058,"tab":"Notes 26-34","noteRow":"Recovery of expenses","noteFx":"='Sub schedules'!F243/10^5","val":0.3724},{"hub":"C247","hubLabel":"Balances with government authorities","hubFx":"=SUM(C248:C252)","hubVal":0.05,"tab":"Notes 5-12","noteRow":"Balances with government authorities","noteFx":"='Sub schedules'!C247","val":0.05},{"hub":"C253","hubLabel":"Prepaid expenses","hubFx":"='Trial Balance'!D55","hubVal":15.83,"tab":"Notes 5-12","noteRow":"Prepaid expenses","noteFx":"='Sub schedules'!C253","val":15.83},{"hub":"C254","hubLabel":"Advance to vendors","hubFx":"='Trial Balance'!D15","hubVal":2.35,"tab":"Notes 5-12","noteRow":"Advance to vendors","noteFx":"='Sub schedules'!C254","val":2.35},{"hub":"D259","hubLabel":"Metromark","hubFx":"=ROUND(1266667/10^5,2)","hubVal":12.67,"tab":"Notes 13-19","noteRow":"Received during the year","noteFx":"='Sub schedules'!D259","val":12.67},{"hub":"D260","hubLabel":"Quest Properties","hubFx":"=ROUND(40533333/10^5,2)","hubVal":405.33,"tab":"Notes 13-19","noteRow":"Received during the year","noteFx":"='Sub schedules'!D260","val":405.33},{"hub":"D268","hubLabel":"Total outstanding dues other than micro enterprises and smal","hubFx":"=ROUND('Referral Fee 25-26'!H53/10^5,2)","hubVal":408.7,"tab":"Notes 13-19","noteRow":"Total outstanding dues other than micro enterprises and smal","noteFx":"='Sub schedules'!D268","val":408.7},{"hub":"D270","hubLabel":"Total outstanding dues other than micro enterprises and smal","hubFx":"='Trial Balance'!E13+'Trial Balance'!E15-D268-D277","hubVal":204.07,"tab":"Notes 13-19","noteRow":"Total outstanding dues other than micro enterprises and smal","noteFx":"='Sub schedules'!D270","val":204.07},{"hub":"D276","hubLabel":"Employee benefits payable","hubFx":"='Trial Balance'!E12-C286-C343","hubVal":200.40715999999998,"tab":"Notes 13-19","noteRow":"Employee benefits payable","noteFx":"='Sub schedules'!D276+'Sub schedules'!D277","val":237.7872},{"hub":"D277","hubLabel":"Salary payable","hubFx":"=ROUND('Trial Balance-31.03'!D36/10^5,2)","hubVal":37.38,"tab":"Notes 13-19","noteRow":"Employee benefits payable","noteFx":"='Sub schedules'!D276+'Sub schedules'!D277","val":237.7872},{"hub":"C284","hubLabel":"","hubFx":"=ROUND(C293/10^5,2)","hubVal":59.28,"tab":"Notes 13-19","noteRow":"Provision for leave encashment","noteFx":"='Sub schedules'!C284","val":59.28},{"hub":"C285","hubLabel":"","hubFx":"=ROUND(C297/10^5,2)","hubVal":25.02,"tab":"Notes 13-19","noteRow":"Provision for gratuity","noteFx":"='Sub schedules'!C285","val":25.02},{"hub":"C307","hubLabel":"Statutory Dues","hubFx":"=SUM(C308:C313)","hubVal":88.07,"tab":"Notes 13-19","noteRow":"Statutory dues","noteFx":"='Sub schedules'!C307","val":88.07},{"hub":"C341","hubLabel":"Provision for Gratuity","hubFx":"=ROUND(C296/10^5,2)","hubVal":0.4,"tab":"Notes 13-19","noteRow":"Provision for gratuity","noteFx":"='Sub schedules'!C341","val":0.4},{"hub":"C342","hubLabel":"Provision for leave encashment","hubFx":"=ROUND(C292,2)/10^5","hubVal":0.58284,"tab":"Notes 13-19","noteRow":"Provision for leave encashment","noteFx":"='Sub schedules'!C342","val":0.5828}],"F2":[{"hub":"C6","hubLabel":"Unrealised gain on fair valuation of non-current investments","hubFx":"=ROUND('Trail Balance Mar 26'!E42,2)","hubVal":8172.91,"tab":"Notes 11-13","noteRow":"Unrealised gain on fair valuation of non-current investments","noteFx":"='Sub schedules'!C6","val":8172.91},{"hub":"D10","hubLabel":"Realised gain on sale of current investments","hubFx":"=ROUND('MF 31.03'!K118/10^5,2)","hubVal":255.78,"tab":"Notes 11-13","noteRow":"Realised gain on sale of current investments","noteFx":"='Sub schedules'!D10","val":255.78},{"hub":"C11","hubLabel":"Unrealised gain/(loss) on current investments","hubFx":"=ROUND('Trail Balance Mar 26'!E45,2)","hubVal":33.25,"tab":"Notes 11-13","noteRow":"Unrealised gain on current investments","noteFx":"='Sub schedules'!C11","val":33.25},{"hub":"C34","hubLabel":"Total","hubFx":"=SUM(C30:C33)","hubVal":23.729999999999997,"tab":"Notes 11-13","noteRow":"Business development expenses","noteFx":"='Sub schedules'!C34","val":23.73},{"hub":"C36","hubLabel":"Subscription Charges","hubFx":"=ROUND('Trail Balance Mar 26'!E75,2)","hubVal":23.56,"tab":"Notes 11-13","noteRow":"Subscription charges","noteFx":"='Sub schedules'!C36","val":23.56},{"hub":"C44","hubLabel":"Total","hubFx":"=SUM(C40:C43)","hubVal":15.760000000000002,"tab":"Notes 11-13","noteRow":"Travelling expenses","noteFx":"='Sub schedules'!C44","val":15.76},{"hub":"C46","hubLabel":"Placement Cost","hubFx":"=ROUND(('Trade pay 31.03'!AU11+'Trade pay 31.03'!BF11+'Trade pay 31.03'!BQ11+'Trade pay 31.03'!CD11)/10^5,2)","hubVal":0.26,"tab":"Notes 11-13","noteRow":"Placement cost","noteFx":"='Sub schedules'!C46","val":0.26},{"hub":"C52","hubLabel":"Total","hubFx":"=SUM(C50:C51)","hubVal":56.55,"tab":"Notes 11-13","noteRow":"Legal and professional fees","noteFx":"='Sub schedules'!C52","val":56.55},{"hub":"C59","hubLabel":"Total","hubFx":"=SUM(C56:C58)","hubVal":8.31,"tab":"Notes 11-13","noteRow":"Registrar and transfer agent expenses","noteFx":"='Sub schedules'!C59","val":8.31},{"hub":"C63","hubLabel":"Audit fees","hubFx":"=ROUND('Trail Balance Mar 26'!E47,2)","hubVal":9.63,"tab":"Notes 11-13","noteRow":"-Reimbursment of expenses","noteFx":"='Sub schedules'!C63-G29","val":0.19},{"hub":"C91","hubLabel":"Total","hubFx":"=SUM(C67:C90)","hubVal":21.26,"tab":"Notes 11-13","noteRow":"Other expenses","noteFx":"='Sub schedules'!C91","val":21.26},{"hub":"C97","hubLabel":"Chipper Consumer Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E23,2)","hubVal":8975.91,"tab":"Notes 3-6","noteRow":"6,118 Compulsorily Convertible Preference Shares of Chipper","noteFx":"='Sub schedules'!C97","val":8975.91},{"hub":"C98","hubLabel":"Merlin Brands Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E24,2)","hubVal":2803.3,"tab":"Notes 3-6","noteRow":"3,320 (Previous year 2,942) Compulsorily Convertible Prefere","noteFx":"='Sub schedules'!C98","val":2803.3},{"hub":"C99","hubLabel":"Petfully Yours Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E25,2)","hubVal":7304.83,"tab":"Notes 3-6","noteRow":"34,656 (Previous year 19,924) Compulsorily Convertible Prefe","noteFx":"='Sub schedules'!C99","val":7304.83},{"hub":"C100","hubLabel":"Nutrabay Retail Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E26,2)","hubVal":4954.29,"tab":"Notes 3-6","noteRow":"2,008,694 Compulsorily Convertible Prefrence Shares and 10 E","noteFx":"='Sub schedules'!C100","val":4954.29},{"hub":"C101","hubLabel":"Mindeye Solutions Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E27,2)","hubVal":1285.66,"tab":"Notes 3-6","noteRow":"38,529 Compulsorily Convertible Prefrence Shares of Mindeye","noteFx":"='Sub schedules'!C101","val":1285.66},{"hub":"C102","hubLabel":"Superfoods Valley Pvt Ltd (Good Monk)","hubFx":"=ROUND('Trail Balance Mar 26'!E28,2)","hubVal":3469.86,"tab":"Notes 3-6","noteRow":"4,647 (Previous year 2,532) Compulsorily Convertible Prefren","noteFx":"='Sub schedules'!C102","val":3469.86},{"hub":"C103","hubLabel":"Wellspring Consumer Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E29,2)","hubVal":2893.56,"tab":"Notes 3-6","noteRow":"68,197 (Previous year Nil) Compulsorily Convertible Cummulat","noteFx":"='Sub schedules'!C103","val":2893.56},{"hub":"C104","hubLabel":"Miraggio Lifestyles Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E30,2)","hubVal":3487.36,"tab":"Notes 3-6","noteRow":"84,187 (Previous year Nil) Compulsorily Convertible Cummulat","noteFx":"='Sub schedules'!C104","val":3487.36},{"hub":"C105","hubLabel":"Natureovedic Consumers Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E31,2)","hubVal":1199.83,"tab":"Notes 3-6","noteRow":"3,037 (Previous year Nil) Compulsorily Convertible Cummulati","noteFx":"='Sub schedules'!C105","val":1199.83},{"hub":"C106","hubLabel":"My Designation Online Clothing Private Limited","hubFx":"=ROUND('Trail Balance Mar 26'!E32,2)","hubVal":2200.01,"tab":"Notes 3-6","noteRow":"104,603 (Previous year Nil) Compulsorily Convertible Prefere","noteFx":"='Sub schedules'!C106","val":2200.01},{"hub":"C111","hubLabel":"ICICI Prudential Overnight Fund","hubFx":"=ROUND('Trail Balance Mar 26'!E35,2)","hubVal":8957.94,"tab":"Notes 3-6","noteRow":"617,189.07 units of Rs 1,451.41/- each (Previous year 493,24","noteFx":"='Sub schedules'!C111","val":8957.94},{"hub":"C115","hubLabel":"Balances with a bank - in current account","hubFx":"=ROUND('Trail Balance Mar 26'!E34,2)","hubVal":2.79,"tab":"Notes 3-6","noteRow":"Balance with a bank - in current account","noteFx":"='Sub schedules'!C115","val":2.79},{"hub":"C133","hubLabel":"Total outstanding dues other than micro enterprises and smal","hubFx":"='Referral Fees 25-26'!H28/10^5","hubVal":2.62,"tab":"Notes 7-10","noteRow":"Total outstanding dues other than micro enterprises and smal","noteFx":"='Sub schedules'!C133","val":2.62},{"hub":"C135","hubLabel":"Total outstanding dues other than micro enterprises and smal","hubFx":"=SUM(C136:C137)-C133","hubVal":378.84127,"tab":"Notes 7-10","noteRow":"Total outstanding dues other than micro enterprises and smal","noteFx":"='Sub schedules'!C135","val":378.8413},{"hub":"C149","hubLabel":"Duties & Taxes","hubFx":"=ROUND('Trail Balance Mar 26'!E18,2)","hubVal":35.77,"tab":"Notes 7-10","noteRow":"Statutory dues","noteFx":"='Sub schedules'!C149","val":35.77}]}; // generated from formula-map/hub-rows.json (your real workbooks): which Sub schedules cell each note line reads
+// v15: 'Sub schedules (workbook hub)' block for the Full workbook. One row per HUB_MAP hub cell whose note line is found in the built Notes tabs.
+// Row value = the note line's current value (plus the same-sheet term when the workbook note reads hub minus a local cell). ctx.hub keeps the link meta for linkWorkbook.
+function hubBlock(wb,ctx){
+ const HM=HUB_MAP[S.kind==='L'?'LLP':'F2']||[],FMX=(window.FM||{})[S.kind==='L'?'llp':'f2'];ctx.hub=[];ctx.hubSkip=[];
+ const num=(ws,r,c)=>{const v=ws.getCell(r,c).value;return typeof v==='number'?v:v&&typeof v==='object'&&typeof v.result==='number'?v.result:null};
+ const lines=tab=>{const g=ctx.noteGroups.find(x=>x.tab===tab),out=[];if(!g)return out;
+  g.notes.forEach(nt=>nt.blocks.forEach(b=>{const cy=[];for(let c=b.baseCol;c<=b.cols.length;c++){const h=String(b.cols[c-1]||'');if(/2026/.test(h)&&!(/\bunits\b/i.test(h)&&!/lacs|lakhs/i.test(h)))cy.push(c)}
+   const col=cy.find(c=>/fair value/i.test(String(b.cols[c-1])))||cy[0];let sec='';
+   b.rows.forEach(rm=>{if(rm.k==='h'||rm.k==='s'){sec=rm.label;return}if(rm.k==='r'&&col)out.push({row:rm.row,col,label:rm.label,sec,bt:b.title,nt})})}));return out};
+ // label score >= 0.8 (labels in HUB_MAP are cut at 60 characters); several hits: the one equal to the workbook value, else the one whose section names the hub line
+ const locate=(tab,lab,val,hint)=>{const ws=wb.getWorksheet(tab);if(!ws)return null;
+  let c=lines(tab).filter(l=>Math.max(fbLabelScore(l.label,lab),fbLabelScore(l.label.slice(0,lab.length),lab))>=0.8&&num(ws,l.row,l.col)!==null);
+  if(c.length>1){const v=c.filter(l=>Math.abs(num(ws,l.row,l.col)-val)<=0.005);if(v.length===1)c=v}
+  if(c.length>1&&hint){const sc=c.map(l=>Math.max(fbLabelScore(l.sec,hint),fbLabelScore(l.bt,hint))),mx=Math.max(...sc);if(mx>=0.8&&sc.filter(s=>s===mx).length===1)c=[c[sc.indexOf(mx)]]}
+  return c.length===1?Object.assign(c[0],{ws}):null};
+ const fmLab=(sh,r)=>String(((FMX&&FMX.labels[sh])||{})[r]||'').replace(/_x000D_/g,'').trim();
+ const sheetsOf=(fx,d)=>{const out=new Set();if(d>6)return out;String(fx||'').replace(/(?:'((?:[^']|'')+)'!)?\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?/g,(m,sh,c1,r1,c2,r2)=>{
+   if(sh){if(sh!=='Sub schedules')out.add(sh.replace(/''/g,"'"));return m}
+   const r0=+r1,rN=c2?+r2:r0;for(let r=r0;r<=rN;r++){const x=FMX&&FMX.cells['Sub schedules'][c1+r];if(x&&x[0])sheetsOf(x[0],d+1).forEach(s=>out.add(s))}return m});return out};
+ const srcText=fx=>{const s=[...sheetsOf(fx,0)].map(n=>/^Tr(ia|ai)l Balance( Mar 26)?$/.test(n)?'Trial Balance ledger':n+' tab');return s.length?[...new Set(s)].join(' + '):'Typed in the workbook'};
+ const seen={};
+ HM.forEach(h=>{const key=h.tab+'|'+h.noteRow+'|'+h.noteFx;if(seen[key])return;seen[key]=1;
+  const m1=/^='Sub schedules'!([A-Z]+\d+)$/.exec(h.noteFx),m2=/^='Sub schedules'!([A-Z]+\d+)\+'Sub schedules'!([A-Z]+\d+)$/.exec(h.noteFx),m3=/^='Sub schedules'!([A-Z]+\d+)-([A-Z]+\d+)$/.exec(h.noteFx);
+  if(!m1&&!m2&&!m3){ctx.hubSkip.push(h.hub+' ('+h.tab+' · '+h.noteRow+'): note formula '+h.noteFx+' uses a part of the hub cell');return}
+  const hint=h.hubLabel||fmLab('Sub schedules',h.hub.replace(/^[A-Z]+/,'')),L=locate(h.tab,h.noteRow,h.val,hint);
+  if(!L){ctx.hubSkip.push(h.hub+' ('+h.tab+' · '+h.noteRow+'): note line not found or not unique');return}
+  let local=null,val=num(L.ws,L.row,L.col);
+  if(m3){// the workbook note is hub minus a cell of the same note sheet: find that sheet in the formula map, then the prototype line with the same label in the same column
+   let osh=null;if(FMX)Object.keys(FMX.cells).forEach(sh=>{const x=FMX.cells[sh];Object.keys(x).forEach(a=>{if(x[a][0]===h.noteFx)osh=sh})});
+   const lab=osh?fmLab(osh,m3[2].replace(/^[A-Z]+/,'')):'',hit=lab?lines(h.tab).filter(l=>l.col===L.col&&l.row!==L.row&&fbLabelScore(l.label,lab)>=0.8&&num(L.ws,l.row,l.col)!==null):[];
+   if(hit.length!==1){ctx.hubSkip.push(h.hub+' ('+h.tab+' · '+h.noteRow+'): local term '+m3[2]+' not found');return}
+   local=lwCol0(hit[0].col)+hit[0].row;val+=num(L.ws,hit[0].row,hit[0].col)}
+  const id=m2?m2[1]+'+'+m2[2]:h.hub,fxs=m2?HM.filter(x=>x.hub===m2[1]||x.hub===m2[2]).map(x=>x.hubFx):[h.hubFx];
+  const ex=ctx.hub.find(x=>x.id===id);if(ex){ex.notes.push({tab:h.tab,row:L.row,col:L.col,local});return}
+  const lab=(m2?HM.filter(x=>x.hub===m2[1]||x.hub===m2[2]).map(x=>x.hubLabel).join(' + '):hint)||h.noteRow;
+  ctx.hub.push({id,fxs,val,label:lab+' · used by '+h.tab+' · '+L.label,src:fxs.map(srcText).join(' + '),typed:fxs.every(f=>srcText(f)==='Typed in the workbook'),notes:[{tab:h.tab,row:L.row,col:L.col,local}]});
+ });
+ if(!ctx.hub.length)return null;
+ return {title:'Sub schedules (workbook hub)',cols:['Workbook cell','Line','Source','Amount (Rs lakhs)'],types:['text','text','text','amt'],rows:ctx.hub.map(h=>[h.id,h.label,h.src,h.val])}}
+const lwCol0=n=>{let s='';while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
 function linkWorkbook(wb,ctx){
  wb.calcProperties=Object.assign({},wb.calcProperties||{},{fullCalcOnLoad:true});
- const counters={formulas:0,hyperlinks:0,plainMarked:0,skippedAmbiguous:0};
+ const counters={formulas:0,hyperlinks:0,plainMarked:0,skippedAmbiguous:0,hubRows:0,hubDerived:0,hubLinked:0,carried:0};
  const evalCache={};
  const lwSh=s=>"'"+String(s).replace(/'/g,"''")+"'";
  const lwCol=n=>{let s='';while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s};
@@ -1754,6 +1796,55 @@ function linkWorkbook(wb,ctx){
    if(!trySetFormula(ws,rm.row,5,'B'+rm.row+'-D'+rm.row))trySetFormula(ws,rm.row,5,'D'+rm.row+'-B'+rm.row);
   });
  }
+ // ---- v15: hub cells. The workbook's own Sub schedules formula (window.FM) is re-pointed at this file's tabs:
+ // TB cells by ledger name, other Sub schedules rows by recursion, input-tab cells by a unique cell of that tab holding the workbook's value.
+ const FMX=(window.FM||{})[ctx.kind==='L'?'llp':'f2'],TBN=ctx.kind==='L'?'Trial Balance':'Trail Balance Mar 26';
+ function hubTr(fx,depth){
+  if(!FMX||depth>8)return null;
+  const s=String(fx||'').replace(/^=/,'').replace(/\$/g,'').replace(/10\^5/g,'100000').replace(/(\d+(?:\.\d+)?)%/g,'($1/100)');
+  if(/\^|[A-Z]+\(/.test(s.replace(/\b(SUM|ROUND)\(/g,'')))return null;
+  let ok=true;
+  const one=(sh,a)=>{
+   if(sh==='Sub schedules'){const x=FMX.cells[sh][a];if(!x)return '0';if(x[0]){const t=hubTr(x[0],depth+1);return t==null?null:'('+t+')'}return typeof x[1]!=='number'||Math.abs(x[1])<1e-12?'0':null}
+   const ov=((FMX.cells[sh]||{})[a]||[])[1],tm=ctx.tableByName[sh];if(!tm)return null;
+   if(sh===TBN){// TB: the ledger named on that row of the workbook's TB
+    const lab=fbNorm(String((FMX.labels[sh]||{})[a.replace(/^[A-Z]+/,'')]||'').replace(/_x000D_/g,'')),rm=lab&&tm.rows.find(x=>fbNorm(x.label.replace(/ \(Manual\)$/,''))===lab),col=a.replace(/\d+$/,'');
+    if(!rm)return typeof ov==='number'&&Math.abs(ov)<1e-12?'0':null;
+    const R=c=>lwSh(sh)+'!'+lwCol(c)+rm.row;
+    if(ctx.kind==='L')return col==='D'?R(2):col==='E'?R(3):col==='F'?'('+R(2)+'-'+R(3)+')':null;
+    const dv=/lakhs/i.test(tm.unit)?'':'/100000';return col==='C'?R(4)+dv:col==='D'?R(5)+dv:col==='E'?R(6)+dv:null}
+   if(typeof ov!=='number')return null;if(Math.abs(ov)<1e-12)return '0';
+   const ws=wb.getWorksheet(tm.name),hits=[];if(!ws)return null;
+   [{rows:tm.rows,types:tm.types}].concat(tm.extras).forEach(b=>b.rows.forEach(rm=>b.types.forEach((tp,i)=>{if(tp!=='amt'&&tp!=='int'&&tp!=='unit')return;const v=getLiveNum(ws,rm.row,i+1);if(v!==null&&Math.abs(v-ov)<=1e-6+1e-12*Math.abs(ov))hits.push(lwSh(tm.name)+'!'+lwCol(i+1)+rm.row)})));
+   return hits.length===1?hits[0]:null};
+  const out=s.replace(/(?:'((?:[^']|'')+)'!)?([A-Z]{1,3}\d+)(?::([A-Z]{1,3}\d+))?/g,(m,q,a1,a2)=>{
+   if(!ok)return m;const sh=q?q.replace(/''/g,"'"):'Sub schedules';
+   if(!a2){const t=one(sh,a1);if(t==null)ok=false;return t||''}
+   const p1=lwSplit(a1),p2=lwSplit(a2),parts=[];
+   for(let r=p1[1];r<=p2[1];r++)for(let c=p1[2];c<=p2[2];c++){const t=one(sh,lwCol(c)+r);if(t==null){ok=false;return m}if(t!=='0')parts.push(t)}
+   return parts.length?parts.join('+'):'0'});
+  return ok?out:null;
+ }
+ function applyHubRules(){
+  const sub=ctx.tableByName['Sub schedules'],ex=sub&&sub.extras.find(e=>/workbook hub/i.test(e.title)),ws=sub&&wb.getWorksheet(sub.name);
+  if(!ex||!ws||!ctx.hub)return;
+  const r2=x=>Math.sign(x)*Math.round(Math.abs(x)*100+1e-9)/100,hasRef=e=>/!/.test(e);
+  ctx.hub.forEach((h,i)=>{
+   h.row=ex.rows[i]&&ex.rows[i].row;if(!h.row)return;counters.hubRows++;
+   const cand=[],tr=h.fxs.map(f=>hubTr(f,0));
+   if(tr.every(t=>t!=null)){const e=tr.map(t=>'('+t+')').join('+'),un=tr.map(t=>'('+t.replace(/^ROUND\((.*),2\)$/,'$1')+')').join('+');[e,un].forEach(x=>{if(hasRef(x))cand.push(x)});
+    if(ctx.kind!=='L')[e,un].forEach(x=>{if(hasRef(x))cand.push('-('+x+')')})}// Fund II TB closing is Dr+ / Cr-
+   if(!cand.length&&h.fxs.length===1){// 2(b): a unique cell of the input tab named in the hub formula holding the same amount
+    const hv=getLiveNum(ws,h.row,4),hits=[];
+    (h.fxs[0].match(/'((?:[^']|'')+)'!/g)||[]).map(x=>x.slice(1,-2).replace(/''/g,"'")).filter(n=>n!=='Sub schedules'&&n!==TBN).forEach(n=>{
+     const tm=ctx.tableByName[n],iws=tm&&wb.getWorksheet(tm.name);if(!iws||hv===null)return;const lk=/lakhs/i.test(tm.unit);
+     [{rows:tm.rows,types:tm.types}].concat(tm.extras).forEach(b=>b.rows.forEach(rm=>b.types.forEach((tp,ci)=>{if(tp!=='amt')return;const v=getLiveNum(iws,rm.row,ci+1);if(v===null)return;const ref=lwSh(tm.name)+'!'+lwCol(ci+1)+rm.row;
+      if(lk){if(Math.abs(v-hv)<=1e-9)hits.push(ref);else if(Math.abs(r2(v)-hv)<=1e-9)hits.push('ROUND('+ref+',2)')}
+      else{if(Math.abs(r2(v/100000)-hv)<=1e-9)hits.push('ROUND('+ref+'/100000,2)');else if(Math.abs(v/100000-hv)<=1e-9)hits.push(ref+'/100000')}})))});
+    if(hits.length===1)cand.push(hits[0])}
+   if(cand.some(x=>trySetFormula(ws,h.row,4,x)))counters.hubDerived++;
+  });
+ }
  // ---- Rule 2.a: Total / subtotal rows inside Statements & Notes
  function applyBlockTotals(ws,bm,pass){
   const nCols=bm.cols.length,rows=bm.rows;
@@ -1975,19 +2066,47 @@ function linkWorkbook(wb,ctx){
  // ---- Rule 2.d: Notes & Sub schedules -> input tabs (Full workbook only)
  function linkToInputs(){
   if(!ctx.isFull)return;
+  const PREV_YR_RE=/\b2025\b(?!\s*[-–]\s*26)|previous year|prior|\bFY\s?25\b(?!\s*[-–]\s*26)|FY\s?2024[-–]25/i;
+  const INPUT_ALLOW=[
+   {tab:/^PPE 31\.03\.2026$/i,re:/depreciation|property|plant|equipment|\bPPE\b/i},
+   {tab:/^Prepaid exp 31\.03$/i,re:/prepaid/i},
+   {tab:/^(Prov 31\.03|Trade pay 31\.03)$/i,re:/provision|payable|accrued/i},
+   {tab:/^(Opps Fund I- mgmt fees|Fund II mgmt fees)$/i,re:/management fee/i},
+   {tab:/^Referral Fees? 25-26$/i,re:/referral/i},
+   {tab:/^Payroll register \(3\)$/i,re:/salary|payroll|employee|bonus|gratuity|leave/i},
+   {tab:/^Breakup of /i,re:/placement/i},
+   {tab:/^(Lease 1 schedule-New|ROU - SD|Lease 2 schedule|Lease Entry Mar 26)$/i,re:/lease|right of use|\bROU\b/i},
+   {tab:/^Exp-summary$/i,re:/expenses|ledger/i,totOnly:true},
+   {tab:/^Unit Capital 31\.03$/i,re:/unit capital|\bunits\b/i,no:/\binvestment|\bcost\b|non-current investments/i},
+   {tab:/^Portfolio Valuation \(2\)$/i,re:/investment|fair value/i},
+   {tab:/^MF 31\.03$/i,re:/mutual fund|current investments/i,mfCloseOnly:true}
+  ];
+  const inpAllowed=(inp,semText)=>{
+   const rule=INPUT_ALLOW.find(r=>r.tab.test(inp.specName));
+   if(!rule)return false;
+   if(!rule.re.test(semText))return false;
+   if(rule.no&&rule.no.test(semText))return false;
+   if(rule.totOnly&&!inp.isTot)return false;
+   if(rule.mfCloseOnly&&!inp.isMfClose)return false;
+   return true;
+  };
   const idx=[];
   const addTabIdx=(tm,rows,cols,types,exTitle)=>{
+   if(/^Exp listing/i.test(tm.specName))return;
+   if(tm.specName==='MF 31.03'&&exTitle!=='Summary')return;
    const ws=wb.getWorksheet(tm.name);if(!ws)return;
    const isLakhs=/lakhs/i.test(tm.unit);
    const tabKw=lwKeywords(tm.name+' '+tm.title+' '+tm.what+' '+exTitle,true);
    rows.forEach(rm=>{
+    const isMfClose=tm.specName==='MF 31.03'&&exTitle==='Summary'&&(!!rm.tot||/market value|closing|balance|total/i.test(rm.label));
+    if(tm.specName==='MF 31.03'&&!isMfClose)return;
     for(let c=1;c<=cols.length;c++){
      if(types[c-1]==='rate'||(types[c-1]==='int'&&/sub-schedule row|s\.no|days/i.test(String(cols[c-1]||''))))continue;
      const v=getLiveNum(ws,rm.row,c);if(v===null)continue;
      const colHdr=String(cols[c-1]||'');
      const cKw=new Set([...tabKw,...lwKeywords(colHdr,true)]);
      const rKw=lwKeywords(rm.label+' '+colHdr,true);
-     idx.push({tab:tm.name,row:rm.row,col:c,val:v,isLakhs,isTot:!!rm.tot,rowLab:rm.label,colHdr,cKw,rKw});
+     idx.push({tab:tm.name,specName:tm.specName,row:rm.row,col:c,val:v,isLakhs,isTot:!!rm.tot||isMfClose,isMfClose,rowLab:rm.label,colHdr,cKw,rKw});
     }
    });
   };
@@ -1997,26 +2116,34 @@ function linkWorkbook(wb,ctx){
   });
   const tryLinkCell=(srcWs,srcRow,srcCol,srcLab,srcColHdr,srcSec,srcIsRupees)=>{
    if(!isPlainNum(srcWs.getCell(srcRow,srcCol)))return;
+   if(PREV_YR_RE.test(srcColHdr)||PREV_YR_RE.test(srcSec))return;
    const orig=srcWs.getCell(srcRow,srcCol).value;
    const origLakhs=srcIsRupees?Math.abs(orig)/100000:Math.abs(orig);
-   if(origLakhs<1.00)return;
+   // v15: an unrounded lakhs figure (more than 2 decimals) may also equal a rupee cell /100000 exactly; only that exact form is allowed below 1.00
+   const fine=!srcIsRupees&&Math.abs(orig*100-Math.round(orig*100))>1e-6;
+   if(origLakhs<1.00&&!fine)return;
+   const semText=srcLab+' '+srcSec;
    const lineKw=lwKeywords(srcSec+' '+srcLab+' '+srcColHdr,true);
    if(!lineKw.size)return;
    const matches=[];
    idx.forEach(inp=>{
+    if(!inpAllowed(inp,semText))return;
     if(!kwShare(lineKw,inp.cKw))return;
     if(!inp.isTot&&!kwShare(lineKw,inp.rKw))return;
     let diff,expr;
     if(!srcIsRupees){
      const ref=lwSh(inp.tab)+'!'+lwCol(inp.col)+inp.row,r2=x=>Math.sign(x)*Math.round(Math.abs(x)*100+1e-9)/100;
      if(inp.isLakhs){if(Math.abs(inp.val-orig)<=1e-9){diff=0;expr=ref}else if(Math.abs(r2(inp.val)-orig)<=1e-9){diff=0;expr='ROUND('+ref+',2)'}else diff=1}
-     else{if(Math.abs(r2(inp.val/100000)-orig)<=1e-9){diff=0;expr='ROUND('+ref+'/100000,2)'}else diff=1}
+     else{if(origLakhs>=1.00&&Math.abs(r2(inp.val/100000)-orig)<=1e-9){diff=0;expr='ROUND('+ref+'/100000,2)'}else if(fine&&Math.abs(inp.val/100000-orig)<=1e-9){diff=0;expr=ref+'/100000'}else diff=1}
+     if(origLakhs<1.00&&!/\/100000$/.test(expr||''))diff=1;
     }else{
      if(!inp.isLakhs){diff=Math.abs(inp.val-orig);expr=lwSh(inp.tab)+'!'+lwCol(inp.col)+inp.row}
      else{diff=Math.abs(inp.val*100000-orig);expr=lwSh(inp.tab)+'!'+lwCol(inp.col)+inp.row+'*100000'}
     }
     if(diff<=0.005)matches.push({inp,expr});
    });
+   // v15: several hits: keep the one whose column heading shares a word with this column (e.g. Computers, not Total)
+   if(matches.length>1){const ck=lwKeywords(srcColHdr,true),m2=matches.filter(m=>kwShare(ck,lwKeywords(m.inp.colHdr,true))>0);if(m2.length===1)matches.splice(0,matches.length,m2[0])}
    if(matches.length===1){
     trySetFormula(srcWs,srcRow,srcCol,matches[0].expr);
    }else if(matches.length>1){
@@ -2028,11 +2155,14 @@ function linkWorkbook(wb,ctx){
    const ws=wb.getWorksheet(ng.tab);if(!ws)return;
    ng.notes.forEach(note=>{
     note.blocks.forEach(nb=>{
+     const ny=colYearsMap(nb,true);
+     const yrCols=Object.keys(ny).filter(k=>ny[k]==='2026'||ny[k]==='2025').map(Number).sort((a,b)=>a-b);
      let sec='';
      nb.rows.forEach(rm=>{
       if(rm.k==='h'||rm.k==='s'){sec=rm.label;return}
       if(rm.k!=='r')return;
       for(let c=nb.baseCol;c<nb.baseCol+rm.valCount;c++){
+       if(ny[c]==='2025'||(yrCols.length===2&&c===yrCols[1]))continue;
        const colHdr=String(nb.cols[c-1]||'');
        if(/\bunits\b/i.test(colHdr)&&!/lacs|lakhs/i.test(colHdr))continue;
        tryLinkCell(ws,rm.row,c,rm.label,colHdr,note.title+' '+nb.title+' '+sec,false);
@@ -2041,6 +2171,15 @@ function linkWorkbook(wb,ctx){
     });
    });
   });
+  // v15 rule 3: note lines named in HUB_MAP read the hub row (explicit mapping, value-exact). If the hub row has no derivation of its own but the
+  // note line already holds a verified input-tab formula (v14 rule), that formula moves to the hub cell, so the chain is Note -> hub -> input tab.
+  {const sub=ctx.tableByName['Sub schedules'],sws=sub&&wb.getWorksheet(sub.name);if(sws&&ctx.hub)ctx.hub.forEach(h=>{if(!h.row)return;h.notes.forEach(n=>{const ws=wb.getWorksheet(n.tab);if(!ws)return;
+   const nc=ws.getCell(n.row,n.col),hc=sws.getCell(h.row,4),key=ws.name+'!'+lwCol(n.col)+n.row,nf=nc.value&&typeof nc.value==='object'&&'formula'in nc.value?nc.value:null;
+   if(nf){if(n.local||!/'!/.test(nf.formula)||/^'?Notes /.test(nf.formula))return;
+    if(isPlainNum(hc)&&trySetFormula(sws,h.row,4,nf.formula))counters.hubDerived++;
+    nc.value=nf.result;delete evalCache[key];counters.formulas--;
+    if(!trySetFormula(ws,n.row,n.col,lwSh(sub.name)+'!D'+h.row)){nc.value=nf;evalCache[key]=nf.result;counters.formulas++}else counters.hubLinked++;return}
+   if(trySetFormula(ws,n.row,n.col,lwSh(sub.name)+'!D'+h.row+(n.local?'-'+n.local:'')))counters.hubLinked++})})}
   const sub=ctx.tableByName['Sub schedules'];
   if(sub){
    const ws=wb.getWorksheet(sub.name);
@@ -2048,17 +2187,25 @@ function linkWorkbook(wb,ctx){
     const subIsRs=ctx.kind!=='L';
     sub.rows.forEach(rm=>{
      const perW=String(ws.getCell(rm.row,3).value||'');
-     tryLinkCell(ws,rm.row,2,rm.label,'TB trial balance','Trial balance '+rm.label,subIsRs);
+     // Keep TB (col 2) plain; only Working (col 4) may link to input tabs
      tryLinkCell(ws,rm.row,4,rm.label,'Working',perW+' '+rm.label,subIsRs);
+     const tbCell=ws.getCell(rm.row,2),wkCell=ws.getCell(rm.row,4);
+     const tbF=tbCell&&tbCell.value&&typeof tbCell.value==='object'&&'formula'in tbCell.value?tbCell.value.formula:null;
+     const wkF=wkCell&&wkCell.value&&typeof wkCell.value==='object'&&'formula'in wkCell.value?wkCell.value.formula:null;
+     if(tbF!==null&&(wkF===null||tbF===wkF)){
+      tbCell.value=tbCell.value.result;
+      delete evalCache[ws.name+'!B'+rm.row];
+      counters.formulas=Math.max(0,counters.formulas-1);
+     }
     });
     sub.extras.forEach(ex=>{
-     if(/tax computation/i.test(ex.title))return;
-     const isLed=/trial balance ledgers|mapping master/i.test(ex.title);
+     if(/tax computation|trial balance ledgers|mapping master|workbook hub/i.test(ex.title))return;
      ex.rows.forEach(rm=>{
       ex.types.forEach((tp,ci)=>{
        if(tp!=='amt')return;
-       const c=ci+1,ctxStr=isLed?('Trial balance '+ex.title+' '+String(ws.getCell(rm.row,2).value||'')+' '+String(ws.getCell(rm.row,3).value||'')):ex.title;
-       tryLinkCell(ws,rm.row,c,rm.label,String(ex.cols[ci]||''),ctxStr,subIsRs&&!/lakhs/i.test(ex.title));
+       const c=ci+1;
+       if(/\bTB\b|trial balance/i.test(String(ex.cols[ci]||'')))return;
+       tryLinkCell(ws,rm.row,c,rm.label,String(ex.cols[ci]||''),ex.title,subIsRs&&!/lakhs/i.test(ex.title));
       });
      });
     });
@@ -2069,6 +2216,7 @@ function linkWorkbook(wb,ctx){
  if(ctx.isFull){
   ctx.tableTabs.filter(t=>!t.isSub).forEach(applyInputTabRules);
   const sub=ctx.tableByName['Sub schedules'];if(sub)applySubRules(sub);
+  applyHubRules();
  }
  ctx.noteGroups.forEach(ng=>{
   const ws=wb.getWorksheet(ng.tab);if(!ws)return;
@@ -2094,6 +2242,42 @@ function linkWorkbook(wb,ctx){
   if(id==='eq'||id==='sopc'||id==='cf')linkCrossStatements();
   doc.blocks.forEach(bm=>applyBlockTotals(ws,bm,'tot'));
  });
+ // ---- v15 rule 4: Carried inputs. Every non-zero plain number left on Statements / Notes tabs (and the hub block) moves to one tab; the cell reads it back.
+ const CI='Carried inputs',carriedSet=new Set(),ciMeta={linkRow:0};
+ {const PY_RE=/\b2025\b(?!\s*[-–]\s*26)|previous year|prior|\bFY\s?25\b(?!\s*[-–]\s*26)|FY\s?2024[-–]25/i;
+  const PH_RULES=[// v10-dev-progress.md section 5 'Placeholders' (VA LLP): typed in the workbook
+   [/partners'? capital/i,/./],[/reserve|surplus|other equity/i,/opening|beginning|april 0?1/i],[/right of use|\bROU\b/i,/accumulated|amorti[sz]ation/i],
+   [/./,/staff welfare|statutory audit|auditor|reimbursement of expenses|salary payable|discounting of referral|unrealised.*(opening|reversal)/i],
+   [/provision|payable|employee benefit|liabilit/i,/gratuity|leave|compensated|bonus|\bLTA\b|leave travel|home telephone/i],
+   [/cash flow/i,/cash and cash equivalents at the beginning/i],[/related part/i,/remuneration|recover/i]];
+  const isPH=(ctxT,lab)=>ctx.kind==='L'&&PH_RULES.some(([a,b])=>a.test(ctxT)&&b.test(lab));
+  const items=[],seen=new Set(),hdr=h=>String(h||'').replace(/\s+/g,' ').trim();
+  const add=(ws,r,c,line,yr,src)=>{const k=ws.name+'!'+lwCol(c)+r;if(seen.has(k))return;seen.add(k);const cell=ws.getCell(r,c);
+   if(!isPlainNum(cell)||Math.abs(cell.value)<=1e-9)return;items.push({ws,r,c,line,yr,src,v:cell.value})};
+  const walk=(ws,blocks,title)=>blocks.forEach(bm=>{const ym=colYearsMap(bm,!!title),yc=Object.keys(ym).filter(k=>ym[k]==='2026'||ym[k]==='2025').map(Number).sort((a,b)=>a-b);let sec='',py=false;
+   bm.rows.forEach(rm=>{if(rm.k==='h'||rm.k==='s'){sec=rm.label;return}
+    if(/\b2024\b/.test(rm.label))py=true;else if(/april 0?1,? 2025|2026/i.test(rm.label))py=false;
+    const t=title||ws.name,ctxT=t+' '+bm.title+' '+sec;
+    for(let c=bm.baseCol;c<=bm.cols.length;c++){const h=hdr(bm.cols[c-1]),prev=py||ym[c]==='2025'||(yc.length===2&&c===yc[1])||PY_RE.test(h)||PY_RE.test(bm.title)||PY_RE.test(sec)||/march 31,? 2025/i.test(rm.label);
+     add(ws,rm.row,c,t+' · '+(sec&&sec!==rm.label?sec+' · ':'')+(rm.label||'(unlabelled row)'),h,prev?'FY25 comparative (signed figures, typed in the workbook)':isPH(ctxT,rm.label)?'Typed in the workbook (see Placeholders list)':'Computed in the app, formula not reproduced')}})});
+  const scanRest=ws=>ws.eachRow({includeEmpty:false},row=>row.eachCell({includeEmpty:false},cell=>{if(isPlainNum(cell))add(ws,row.number,cell.col,ws.name+' · '+String(ws.getCell(row.number,1).value||'(unlabelled row)'),'','Computed in the app, formula not reproduced')}));
+  ctx.docs.forEach(d=>{const ws=wb.getWorksheet(d.sheet);if(!ws)return;walk(ws,d.blocks,'');scanRest(ws)});
+  ctx.noteGroups.forEach(g=>{const ws=wb.getWorksheet(g.tab);if(!ws)return;g.notes.forEach(n=>walk(ws,n.blocks,'Note '+n.no));scanRest(ws)});
+  const sub=ctx.tableByName['Sub schedules'],hx=sub&&sub.extras.find(e=>/workbook hub/i.test(e.title)),sws=sub&&wb.getWorksheet(sub.name);
+  if(hx&&sws)(ctx.hub||[]).forEach(h=>{if(h.row)add(sws,h.row,4,'Sub schedules hub '+h.id+' · '+h.label,'Amount (Rs lakhs)',h.typed&&ctx.kind==='L'?'Typed in the workbook (see Placeholders list)':'Computed in the app, formula not reproduced')});
+  const ws=wb.addWorksheet(CI);let r=1;
+  ws.getCell(r,1).value=CI;ws.getCell(r,1).font={bold:true,size:13};r++;
+  ws.getCell(r,1).value='Amounts as in the tab each value belongs to (Rs lakhs on Statements, Notes and the hub)';ws.getCell(r,1).font={italic:true,size:10};r++;
+  if(!S.locked){ws.getCell(r,1).value='NOT FINAL — not locked, not for audit';ws.getCell(r,1).font={bold:true,color:{argb:'FFB42318'}};r++}
+  ciMeta.linkRow=r++;
+  ws.getCell(r,1).value='Each row is a figure the workbook could not derive by a formula. The cell named in Tab / Cell reads column E of this tab (yellow there); change a value here and every total that uses it recalculates.';ws.getCell(r,1).font={italic:true,size:9,color:{argb:'FF667085'}};r++;
+  const hr=r;['Tab','Cell','Note / line','Year (column heading)','Value','Source'].forEach((h,i)=>{const c=ws.getCell(r,i+1);c.value=h;c.font={bold:true};c.alignment={wrapText:true,vertical:'middle',horizontal:i===4?'right':'left'};c.border={top:THIN,bottom:THIN}});r++;
+  items.forEach(it=>{[it.ws.name,lwCol(it.c)+it.r,it.line,it.yr,it.v,it.src].forEach((v,i)=>{const c=ws.getCell(r,i+1);c.value=v;if(i===4){c.numFmt=XF;c.alignment={horizontal:'right'}}else c.alignment={wrapText:i===2,vertical:'top'}});
+   if(trySetFormula(it.ws,it.r,it.c,lwSh(CI)+'!E'+r)){carriedSet.add(it.ws.name+'!'+lwCol(it.c)+it.r);counters.carried++}r++});
+  ws.views=[{state:'frozen',ySplit:hr}];[16,9,70,30,16,48].forEach((w,i)=>{ws.getColumn(i+1).width=w});
+  if(ctx.tocTab){const toc=wb.getWorksheet(ctx.tocTab),last=ctx.tocRows[ctx.tocRows.length-1];if(toc&&last){const tr=last.row+1;
+   [CI,'Inputs the formulas could not derive, in one place (Tab, Cell, Note / line, Year, Value, Source)','Derived by the app',items.length,'Loaded'].forEach((v,i)=>xlPut(toc,tr,i+1,v,i===3?'int':'text',false));ctx.tocRows.push({row:tr,name:CI,status:'Loaded'})}}
+ }
  // ---- Rule 3: Hyperlinks
  const lwSetLink=(cell,text,targetTab,targetAddr,fontPatch)=>{
   cell.value={text:String(text),hyperlink:'#'+lwSh(targetTab)+'!'+targetAddr};
@@ -2112,6 +2296,7 @@ function linkWorkbook(wb,ctx){
    if(ws&&tm.linkRow)lwSetLink(ws.getCell(tm.linkRow,1),'<- Contents',ctx.tocTab||'Contents','A1',{size:10});
   });
  }
+ if(ciMeta.linkRow&&ctx.tocTab)lwSetLink(wb.getWorksheet(CI).getCell(ciMeta.linkRow,1),'<- Contents',ctx.tocTab,'A1',{size:10});
  const firstFeed={};
  ctx.docs.forEach(doc=>{
   const ws=wb.getWorksheet(doc.sheet);if(!ws)return;
@@ -2139,22 +2324,24 @@ function linkWorkbook(wb,ctx){
  ctx.docs.forEach(d=>markTargets.push({ws:wb.getWorksheet(d.sheet),legendRow:d.legendRow,nc:d.nc}));
  ctx.noteGroups.forEach(g=>markTargets.push({ws:wb.getWorksheet(g.tab),legendRow:g.legendRow,nc:g.nc}));
  if(ctx.tableByName['Sub schedules']){const s=ctx.tableByName['Sub schedules'];markTargets.push({ws:wb.getWorksheet(s.name),legendRow:s.legendRow,nc:s.cols.length})}
- const GRAY_FILL={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}};
+ const GRAY_FILL={type:'pattern',pattern:'solid',fgColor:{argb:'FFF2F2F2'}},YEL_FILL={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF2CC'}};
  markTargets.forEach(mt=>{
   if(!mt.ws)return;
-  const plainCells=[];
+  const plainCells=[],carCells=[];
   mt.ws.eachRow({includeEmpty:false},row=>{
    row.eachCell({includeEmpty:false},cell=>{
     if(isPlainNum(cell)&&Math.abs(cell.value)>=0.005)plainCells.push(cell);
+    else if(carriedSet.has(mt.ws.name+'!'+cell.address))carCells.push(cell);
    });
   });
-  plainCells.forEach(c=>{c.fill=GRAY_FILL});
+  plainCells.forEach(c=>{c.fill=GRAY_FILL});carCells.forEach(c=>{c.fill=YEL_FILL});
   counters.plainMarked+=plainCells.length;
-  const omit=plainCells.length>400;
+  const omit=plainCells.length>400,omitY=carCells.length>400;
   if(!omit)plainCells.forEach(c=>{c.note='Value from the prototype: no formula could be derived for this figure.'});
+  if(!omitY)carCells.forEach(c=>{c.note='Input: carried value, see the Carried inputs tab.'});
   if(mt.legendRow){
    const lc=mt.ws.getCell(mt.legendRow,1);
-   lc.value='Grey cells are plain values (no formula). Other figures are live formulas; click a cell to see it in the formula bar.'+(omit?' (Hover comments omitted on this tab to keep file size reasonable.)':'');
+   lc.value='Yellow cells are inputs carried from the Carried inputs tab. All other figures are live formulas; click a cell to see it in the formula bar.'+(plainCells.length?' Grey cells are plain values (no formula).':'')+(omit||omitY?' (Hover comments omitted on this tab to keep file size reasonable.)':'');
    lc.font={italic:true,size:9,color:{argb:'FF667085'}};
    lc.alignment={wrapText:true,vertical:'middle'};
    const mc=Math.max(4,mt.nc||4);
@@ -3096,7 +3283,7 @@ function renderProject(){expOpen=false;const role=ENT.F2.role,T=ENT.F2.setup;
   <div class="row" style="margin:8px 0 0"><span class="pill ${stCls}">Stage: ${st}</span><span class="pill ${suCls}">Set-up: ${T.approved?'Approved':(T.status==='Draft'?'Not approved':T.status)}</span>${s.locked?'<span class="pill ok">Locked</span>':''}${s.sentBack&&!s.submitted&&!s.approved?'<span class="pill bad">Sent back</span>':''}${oc?`<span class="pill warn">${oc} open comment(s)</span>`:''}${un?`<span class="pill bad">${un} unread</span>`:''}</div>
   <p style="margin:10px 0 0;font-weight:600;color:var(--acc);font-size:14px">Open ${esc(e[2])} →</p></a>`};
  document.getElementById('app').innerHTML=`<header><h1>RPSG Finance · ${esc(T.project)}</h1><span class="pill">FY 2025-26</span><span style="flex:1"></span><span class="demo-ctl"><span class="demo-tag">Demo</span><label>Acting as <select onchange="setRoleAll(this.value)">${Object.keys(USERS).map(r=>`<option value="${r}" ${r===role?'selected':''}>${USERS[r]} (${r==='Admin'?'Set-up':r})</option>`).join('')}</select></label></span></header>
- <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.${BOOT==='ready'?'':' <b>Loading the VA LLP workbook data…</b>'}</span><details class="about-proto"><summary>About this prototype</summary><p>v13 · project screen. The project has two entities, each with its own close, trial balance, inputs, comments, audit trail and lock: the Investment Manager VA LLP (annual IND AS close, 18 workbook sheets importable in their own format) and Fund II (as in v9). v13 adds live Excel formulas and hyperlinks to the Excel downloads. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. Nothing is saved; reload to start again.</p></details></div></div>
+ <div class="banner"><div class="banner-bar"><span>Prototype, helper mode. Nothing is saved; reload to start again.${BOOT==='ready'?'':' <b>Loading the VA LLP workbook data…</b>'}</span><details class="about-proto"><summary>About this prototype</summary><p>v15 · project screen. v15 derives note figures through a Sub schedules hub and a Carried inputs tab in the Excel downloads. The project has two entities, each with its own close, trial balance, inputs, comments, audit trail and lock: the Investment Manager VA LLP (annual IND AS close, 18 workbook sheets importable in their own format) and Fund II (as in v9). v13 adds live Excel formulas and hyperlinks to the Excel downloads. v12 adds the header Export menu, full workbook (.xlsx) export, and UI refinements; v11 adds a formula bar: click any figure on Statements, Notes or Sub schedules to see its Excel formula and trace it back to the imported sheet. Nothing is saved; reload to start again.</p></details></div></div>
  <main style="max-width:980px;margin:0 auto;padding:16px"><h2>Project: ${esc(T.project)}</h2><p class="sub">Choose an entity to open its close. Use “← Project” or the Entity switch in the header to come back.</p>${BOOT!=='ready'&&BOOT!=='loading'?`<div class="msg">${esc(BOOT)}</div>`:''}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">${ENTS.map(card).join('')}</div></main>`;
  document.querySelectorAll('a[onclick]:not([href])').forEach(a=>{a.tabIndex=0;a.setAttribute('role','button')})}
 function tabExportL(){return tabExportF()}
